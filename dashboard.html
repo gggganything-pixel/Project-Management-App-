@@ -1,0 +1,1936 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>Project Management System - Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
+
+    <script src="supabase.js"></script>
+    <script src="/api/public-config"></script>
+    <script src="config.js"></script>
+    <script src="auth-guard.js"></script>
+    <style>
+        :root {
+            --bg: #f8fafc;
+            --surface: #ffffff;
+            --border: #e2e8f0;
+            --border-hover: #cbd5e1;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --text-sub: #94a3b8;
+            --primary: #0b5d73;
+            --primary-hover: #08495a;
+            --primary-soft: #e6f3f7;
+            --progress-fill: #0d7698;
+            --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.03);
+            --shadow-lg: 0 12px 24px -4px rgba(0, 0, 0, 0.08);
+            --radius: 12px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Top Header */
+        header.top-bar {
+            background-color: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 20px 48px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header-brand {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .header-brand .brand-logo {
+            height: 48px;
+            width: auto;
+            max-width: 160px;
+            object-fit: contain;
+            display: block;
+        }
+
+        .header-brand h1 {
+            font-size: 22px;
+            font-weight: 700;
+            color: var(--text-main);
+            letter-spacing: -0.02em;
+        }
+
+        .header-brand p {
+            font-size: 14px;
+            color: var(--text-muted);
+            margin-top: 3px;
+        }
+
+        .header-user {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .user-email {
+            font-size: 14px;
+            color: var(--text-muted);
+            font-weight: 500;
+            display: inline-block;
+            min-height: 18px;
+        }
+
+        .logout-btn {
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            padding: 8px;
+            border-radius: 8px;
+            color: var(--text-muted);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+        }
+
+        .logout-btn:hover {
+            background-color: #f1f5f9;
+            color: #ef4444;
+        }
+
+        .logout-btn svg {
+            width: 20px;
+            height: 20px;
+        }
+
+        /* Main Content Container */
+        main.main-container {
+            max-width: 1280px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 40px 48px 64px;
+            flex: 1;
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 28px;
+        }
+
+        .section-header h2 {
+            font-size: 26px;
+            font-weight: 700;
+            color: var(--text-main);
+            letter-spacing: -0.02em;
+        }
+
+        .btn-new-project {
+            background-color: var(--primary);
+            color: #ffffff;
+            border: none;
+            padding: 11px 22px;
+            font-size: 14px;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 2px 4px rgba(11, 93, 115, 0.15);
+            transition: all 0.2s ease;
+            font-family: inherit;
+        }
+
+        .btn-new-project:hover {
+            background-color: var(--primary-hover);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 10px rgba(11, 93, 115, 0.25);
+        }
+
+        .btn-new-project svg {
+            width: 16px;
+            height: 16px;
+        }
+
+        /* Projects Grid */
+        .projects-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+            gap: 24px;
+        }
+
+        /* Project Card */
+        .project-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 28px;
+            box-shadow: var(--shadow-sm);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+            position: relative;
+        }
+
+        .project-card:hover {
+            border-color: var(--border-hover);
+            box-shadow: var(--shadow-md);
+            transform: translateY(-2px);
+        }
+
+        .card-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .card-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--text-main);
+            letter-spacing: -0.01em;
+            line-height: 1.3;
+        }
+
+        /* Status Badges */
+        .badge {
+            font-size: 12px;
+            font-weight: 600;
+            padding: 4px 12px;
+            border-radius: 9999px;
+            white-space: nowrap;
+            letter-spacing: 0.01em;
+        }
+
+        .badge.in-progress {
+            background-color: #e0f2fe;
+            color: #0369a1;
+        }
+
+        .badge.planning {
+            background-color: #f1f5f9;
+            color: #475569;
+        }
+
+        .badge.completed {
+            background-color: #dcfce7;
+            color: #15803d;
+        }
+
+        .badge.on-hold {
+            background-color: #fef3c7;
+            color: #b45309;
+        }
+
+        .card-desc {
+            font-size: 14px;
+            color: var(--text-muted);
+            line-height: 1.55;
+            margin-bottom: 24px;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            min-height: 44px;
+        }
+
+
+        .card-progress-area {
+            margin-bottom: 20px;
+        }
+
+        .progress-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+            margin-bottom: 8px;
+        }
+
+        .progress-label {
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .progress-percent {
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .progress-track {
+            width: 100%;
+            height: 6px;
+            background-color: #e2e8f0;
+            border-radius: 9999px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            background-color: var(--progress-fill);
+            border-radius: 9999px;
+            transition: width 0.6s ease;
+        }
+
+        /* Delete Project Card Button */
+        .btn-delete-card {
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            color: #94a3b8;
+            padding: 4px 6px;
+            border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.15s ease;
+        }
+
+        .btn-delete-card:hover {
+            color: #ef4444;
+            background-color: #fee2e2;
+        }
+
+        /* Dates Footer */
+        .card-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+            color: var(--text-sub);
+            padding-top: 14px;
+            border-top: 1px solid #f1f5f9;
+            font-weight: 500;
+        }
+
+        /* Modal styling */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background-color: rgba(15, 23, 42, 0.45);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease;
+            padding: 20px;
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal-content {
+            background: #ffffff;
+            width: 100%;
+            max-width: min(1200px, 94vw);
+            border-radius: 14px;
+            box-shadow: var(--shadow-lg);
+            overflow: hidden;
+            transform: scale(0.96);
+            transition: transform 0.2s ease;
+            height: 94vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+
+        .modal-overlay.active .modal-content {
+            transform: scale(1);
+        }
+
+        .modal-header {
+            padding: 22px 28px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-header h3 {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .modal-close {
+            background: transparent;
+            border: none;
+            font-size: 22px;
+            color: var(--text-muted);
+            cursor: pointer;
+            padding: 4px;
+            line-height: 1;
+        }
+
+        /* Two-column form layout for the maximized modal with proper scrolling */
+        #project-form {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        .modal-body {
+            padding: 24px 32px 32px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px 24px;
+            align-content: start;
+            overflow-y: auto;
+            flex: 1;
+            min-height: 0;
+        }
+
+        .modal-body::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .modal-body::-webkit-scrollbar-track {
+            background: #f8fafc;
+        }
+
+        .modal-body::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+
+        .modal-body::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        .modal-body>.form-section-title,
+        .modal-body>.form-row,
+        .modal-body>.members-table-wrap,
+        .modal-body>.btn-add-member {
+            grid-column: 1 / -1;
+        }
+
+        @media (max-width: 720px) {
+            .modal-body {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .form-section-title {
+            grid-column: 1 / -1;
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-top: 14px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .members-table-wrap {
+            grid-column: 1 / -1;
+            width: 100%;
+            display: block;
+            box-sizing: border-box;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            overflow-x: auto;
+            background: #ffffff;
+            margin-top: 8px;
+            margin-bottom: 4px;
+        }
+
+        .members-table {
+            width: 100%;
+            min-width: 620px;
+            border-collapse: collapse;
+            font-size: 13.5px;
+            table-layout: fixed;
+        }
+
+        .members-table th {
+            text-align: left;
+            padding: 12px 14px;
+            font-weight: 600;
+            font-size: 13px;
+            color: #64748b;
+            border-bottom: 1px solid #e2e8f0;
+            background: #ffffff;
+            text-transform: none;
+            letter-spacing: normal;
+        }
+
+        .members-table td {
+            padding: 10px 12px;
+            text-align: left;
+            border-bottom: 1px solid #f1f5f9;
+            vertical-align: middle;
+        }
+
+        .members-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .members-table td:first-child {
+            padding-left: 14px;
+            color: #64748b;
+            font-size: 13px;
+            font-weight: 500;
+            text-align: center;
+            width: 40px;
+        }
+
+        .members-table input {
+            width: 100%;
+            padding: 8px 12px;
+            font-size: 13.5px;
+            color: #1e293b;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            outline: none;
+            box-sizing: border-box;
+            background: #ffffff;
+            font-family: inherit;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+
+        .members-table input::placeholder {
+            color: #94a3b8;
+        }
+
+        .members-table input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(11, 93, 115, 0.12);
+        }
+
+        .members-empty-cell {
+            text-align: center;
+            color: #94a3b8;
+            padding: 24px 12px !important;
+            font-size: 13px;
+        }
+
+        .btn-add-member {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            color: #1e293b;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 500;
+            padding: 8px 16px;
+            margin-top: 10px;
+            border-radius: 8px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+            transition: all 0.15s ease;
+            width: fit-content;
+        }
+
+        .btn-add-member:hover {
+            background: #f8fafc;
+            border-color: #cbd5e1;
+        }
+
+        .btn-remove-member {
+            background: transparent;
+            border: none;
+            color: #ef4444;
+            cursor: pointer;
+            padding: 6px;
+            border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.15s, transform 0.15s;
+        }
+
+        .btn-remove-member:hover {
+            background: #fee2e2;
+            transform: scale(1.08);
+        }
+
+
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .form-group label {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 10px 12px;
+            font-size: 14px;
+            font-family: inherit;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            outline: none;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(11, 93, 115, 0.12);
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        .modal-footer {
+            flex-shrink: 0;
+            padding: 16px 28px;
+            background: #f8fafc;
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+        }
+
+        .btn-cancel {
+            background: white;
+            border: 1px solid var(--border);
+            padding: 10px 18px;
+            font-size: 14px;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            color: var(--text-muted);
+        }
+
+        .btn-submit {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 14px;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        .btn-submit:hover {
+            background: var(--primary-hover);
+        }
+
+        /* Loading Overlay */
+        #auth-guard {
+            display: none !important;
+        }
+
+        .spinner {
+            width: 32px;
+            height: 32px;
+            border: 3px solid #e2e8f0;
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        @media (max-width: 768px) {
+            header.top-bar {
+                padding: 16px 20px;
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 14px;
+            }
+
+            .header-brand .brand-logo {
+                height: 38px;
+            }
+
+            .header-user {
+                width: 100%;
+                justify-content: space-between;
+            }
+
+            main.main-container {
+                padding: 24px 20px 48px;
+            }
+
+            .projects-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .section-header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 14px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Top Navigation -->
+    <header class="top-bar">
+        <div class="header-brand">
+            <img src="assets/itpss-logo.png" alt="ITPSS Logo" class="brand-logo" onerror="this.src='itpss-logo.png'">
+            <div class="brand-text">
+                <h1>Project Management System</h1>
+                <p>Manage your projects, tasks, and progress</p>
+            </div>
+        </div>
+        <div class="header-user">
+            <div id="notif-bell-container"></div>
+            <a href="profile.html" title="My Profile"
+                style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;font-weight:600;color:var(--text-main);text-decoration:none;background:#fff;transition:all 0.15s;">
+                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                </svg>
+                <span>Profile</span>
+            </a>
+            <a href="audit-log.html" title="View Audit Log"
+                style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;font-weight:600;color:var(--text-main);text-decoration:none;background:#fff;transition:all 0.15s;">
+                <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                </svg>
+                <span>Audit Log</span>
+            </a>
+            <span class="user-email" id="user-display-email"></span>
+            <button class="logout-btn" id="logout-btn" title="Sign out" aria-label="Sign out">
+                <!-- Exit door icon -->
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main-container">
+        <div class="section-header">
+            <h2>Your Projects</h2>
+            <button class="btn-new-project" id="open-modal-btn">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4" />
+                </svg>
+                <span>New Project</span>
+            </button>
+        </div>
+
+        <!-- Grid of Project Cards -->
+        <div class="projects-grid" id="projects-container">
+            <!-- Rendered by JS -->
+        </div>
+
+    </main>
+
+    <div class="modal-overlay" id="project-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Create New Project</h3>
+                <button class="modal-close" id="close-modal-btn">&times;</button>
+            </div>
+            <form id="project-form" autocomplete="off">
+                <div class="modal-body">
+
+                    <div class="form-section-title">Project Details</div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="project-name">Project Name *</label>
+                            <input type="text" id="project-name" placeholder="e.g. Website Redesign" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="project-manager">Project Manager *</label>
+                            <input type="text" id="project-manager" placeholder="e.g. Ahmad bin Razak" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="project-desc">Description</label>
+                        <textarea id="project-desc" placeholder="Brief overview of project goals..."
+                            required></textarea>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="project-status">Status</label>
+                            <select id="project-status">
+                                <option value="In Progress">In Progress</option>
+                                <option value="Planning">Planning</option>
+                                <option value="Completed">Completed</option>
+                                <option value="On Hold">On Hold</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="project-progress">Progress (%)</label>
+                            <input type="number" id="project-progress" min="0" max="100" value="0" required>
+                        </div>
+                    </div>
+
+                    <div class="form-section-title">Client &amp; Contract</div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="project-company">Company / Ministry *</label>
+                            <input type="text" id="project-company" placeholder="e.g. Ministry of Finance" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="project-department">Department</label>
+                            <input type="text" id="project-department" placeholder="e.g. IT Division">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="project-contract-ref">Contract Reference Number</label>
+                            <input type="text" id="project-contract-ref" placeholder="e.g. MOF/2026/IT/001">
+                        </div>
+                        <div class="form-group">
+                            <label for="project-contract-date">Contract Signed On</label>
+                            <input type="date" id="project-contract-date">
+                        </div>
+                    </div>
+
+                    <div class="form-section-title">Timeline</div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="project-start">Start Date *</label>
+                            <input type="date" id="project-start" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="project-duration">Project Duration (months) *</label>
+                            <input type="number" id="project-duration" min="1" max="120" placeholder="e.g. 12" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="project-due">Estimated Closing Date <span
+                                style="font-weight:400;color:var(--text-muted)">(auto-calculated)</span></label>
+                        <input type="date" id="project-due" readonly style="background:#f8fafc;cursor:not-allowed;">
+                    </div>
+
+                    <div style="grid-column: 1 / -1; width: 100%; margin-top: 14px;">
+                        <div class="form-section-title"
+                            style="margin-top: 0; padding-bottom: 6px; border-bottom: 1px solid var(--border); font-size: 14px; font-weight: 700; color: var(--text-main);">
+                            Team Members</div>
+                        <div class="members-table-wrap" id="members-table-wrap"
+                            style="width: 100%; display: block; box-sizing: border-box; border: 1px solid #e2e8f0; border-radius: 10px; overflow-x: auto; background: #ffffff; margin-top: 10px; margin-bottom: 10px;">
+                            <table class="members-table"
+                                style="width: 100%; min-width: 620px; border-collapse: collapse; font-size: 13.5px; table-layout: fixed;">
+                                <thead>
+                                    <tr style="border-bottom: 1px solid #e2e8f0; background: #ffffff;">
+                                        <th
+                                            style="width: 40px; text-align: center; padding: 12px 14px; font-weight: 600; font-size: 13px; color: #64748b;">
+                                            #</th>
+                                        <th
+                                            style="width: 25%; text-align: left; padding: 12px 14px; font-weight: 600; font-size: 13px; color: #64748b;">
+                                            Name *</th>
+                                        <th
+                                            style="width: 22%; text-align: left; padding: 12px 14px; font-weight: 600; font-size: 13px; color: #64748b;">
+                                            Role</th>
+                                        <th
+                                            style="width: 25%; text-align: left; padding: 12px 14px; font-weight: 600; font-size: 13px; color: #64748b;">
+                                            Email</th>
+                                        <th
+                                            style="width: 20%; text-align: left; padding: 12px 14px; font-weight: 600; font-size: 13px; color: #64748b;">
+                                            Phone</th>
+                                        <th style="width: 48px; text-align: center; padding: 12px 14px;"></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="members-tbody">
+                                    <tr class="member-row" style="border-bottom: 1px solid #f1f5f9;">
+                                        <td
+                                            style="text-align: center; padding: 10px 12px; font-size: 13px; color: #64748b;">
+                                            <span class="member-no">1</span>
+                                        </td>
+                                        <td style="padding: 10px 12px;"><input type="text" class="member-name"
+                                                oninput="handleDashboardMemberNameInput(this)" placeholder="Full name"
+                                                autocomplete="new-password" name="team-member-name-field"
+                                                style="width: 100%; padding: 8px 12px; font-size: 13.5px; border: 1px solid #e2e8f0; border-radius: 8px; box-sizing: border-box; background: #ffffff;">
+                                        </td>
+                                        <td style="padding: 10px 12px;">
+                                            <select class="member-role" name="team-member-role-field"
+                                                style="width: 100%; padding: 8px 12px; font-size: 13.5px; border: 1px solid #e2e8f0; border-radius: 8px; box-sizing: border-box; background: #ffffff;">
+                                                <option value="">-- Select Role --</option>
+                                                <option value="Member">Member</option>
+                                                <option value="Contractor">Contractor</option>
+                                                <option value="Sub-contractor/Supplier/Vendor">Sub-contractor / Supplier
+                                                    / Vendor</option>
+                                            </select>
+                                        </td>
+                                        <td style="padding: 10px 12px;"><input type="email" class="member-email"
+                                                placeholder="name@email.com" autocomplete="new-password"
+                                                name="team-member-email-field"
+                                                style="width: 100%; padding: 8px 12px; font-size: 13.5px; border: 1px solid #e2e8f0; border-radius: 8px; box-sizing: border-box; background: #ffffff;">
+                                        </td>
+                                        <td style="padding: 10px 12px;"><input type="tel" class="member-phone"
+                                                placeholder="+673 ..." autocomplete="off" name="team-member-phone-field"
+                                                style="width: 100%; padding: 8px 12px; font-size: 13.5px; border: 1px solid #e2e8f0; border-radius: 8px; box-sizing: border-box; background: #ffffff;">
+                                        </td>
+                                        <td style="text-align: center; padding: 10px 12px;">
+                                            <button type="button" class="btn-remove-member"
+                                                onclick="removeMemberRow(this)" title="Remove member"
+                                                style="background: transparent; border: none; color: #ef4444; cursor: pointer; padding: 6px; display: inline-flex; align-items: center; justify-content: center;">
+                                                <svg width="17" height="17" fill="none" stroke="#ef4444"
+                                                    viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round"
+                                                        stroke-width="2"
+                                                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                                </svg>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <!-- No suggestion dropdown: plain free-text input (browser autofill suppressed via autocomplete attrs) -->
+                        <button type="button" class="btn-add-member" id="btn-add-member" onclick="addMemberRow()">
+                            <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
+                                    d="M12 4v16m8-8H4" />
+                            </svg>
+                            <span>Add Member</span>
+                        </button>
+                    </div>
+
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn-cancel" id="cancel-modal-btn">Cancel</button>
+                    <button type="submit" class="btn-submit" id="submit-project-btn">Create Project</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // ── Top-Level Global Member Table Handlers (Always available immediately) ──
+        let dashboardExistingMembers = [];
+
+        // Helper to parse a projects.team_members entry (string or JSON-stringified object)
+        function parseProjMemberEntry(entry) {
+            if (!entry) return null;
+            if (typeof entry === 'object') return entry;
+            if (typeof entry === 'string') {
+                const t = entry.trim();
+                if (t.startsWith('{')) {
+                    try { const p = JSON.parse(t); if (p && p.name) return p; } catch (e) { }
+                }
+                return { name: t, email: '', role: '', phone: '' };
+            }
+            return null;
+        }
+
+        async function loadDashboardExistingMembers() {
+            if (!window.db) return;
+            try {
+                const map = new Map();
+
+                // Source 1: team_members table (explicitly assigned members)
+                const { data: tmData } = await window.db.from('team_members').select('name, email, role, phone');
+                if (tmData && tmData.length) {
+                    tmData.forEach(m => {
+                        const name = (m.name || '').trim();
+                        if (name && !map.has(name.toLowerCase())) {
+                            map.set(name.toLowerCase(), {
+                                name: name,
+                                email: (m.email || '').trim(),
+                                role: (m.role || '').trim(),
+                                phone: (m.phone || '').trim()
+                            });
+                        } else if (name) {
+                            const ex = map.get(name.toLowerCase());
+                            if (!ex.phone && m.phone) ex.phone = m.phone.trim();
+                            if (!ex.role && m.role) ex.role = m.role.trim();
+                            if (!ex.email && m.email) ex.email = m.email.trim();
+                        }
+                    });
+                }
+
+                // Source 2: projects.team_members JSON (members added in Create Project form)
+                const { data: projData } = await window.db.from('projects').select('team_members');
+                if (projData && projData.length) {
+                    projData.forEach(proj => {
+                        if (!Array.isArray(proj.team_members)) return;
+                        proj.team_members.forEach(entry => {
+                            const m = parseProjMemberEntry(entry);
+                            if (!m || !m.name) return;
+                            const name = m.name.trim();
+                            if (!name) return;
+                            const key = name.toLowerCase();
+                            if (!map.has(key)) {
+                                map.set(key, {
+                                    name: name,
+                                    email: (m.email || '').trim(),
+                                    role: (m.role || '').trim(),
+                                    phone: (m.phone || '').trim()
+                                });
+                            } else {
+                                const ex = map.get(key);
+                                if (!ex.phone && m.phone) ex.phone = m.phone.trim();
+                                if (!ex.role && m.role) ex.role = m.role.trim();
+                                if (!ex.email && m.email) ex.email = m.email.trim();
+                            }
+                        });
+                    });
+                }
+
+                dashboardExistingMembers = Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+                // (The custom suggestion dropdown reads dashboardExistingMembers directly.)
+            } catch (e) {
+                console.warn('Could not load existing team members:', e);
+            }
+        }
+        window.loadDashboardExistingMembers = loadDashboardExistingMembers;
+
+        function handleDashboardMemberNameInput(inp) {
+            if (!inp) return;
+            const val = (inp.value || '').trim().toLowerCase();
+            if (!val) return;
+            const match = dashboardExistingMembers.find(m => m.name.toLowerCase() === val);
+            if (match) {
+                const tr = inp.closest('tr');
+                if (tr) {
+                    const roleInp = tr.querySelector('.member-role');
+                    const emailInp = tr.querySelector('.member-email');
+                    const phoneInp = tr.querySelector('.member-phone');
+                    if (roleInp && match.role && !roleInp.value) {
+                        const rawRole = match.role;
+                        const hasOpt = Array.from(roleInp.options || []).some(opt => opt.value === rawRole);
+                        if (hasOpt) {
+                            roleInp.value = rawRole;
+                        } else {
+                            const r = rawRole.toLowerCase();
+                            if (r.includes('sub') || r.includes('vendor') || r.includes('supplier')) {
+                                roleInp.value = 'Sub-contractor/Supplier/Vendor';
+                            } else if (r.includes('contractor')) {
+                                roleInp.value = 'Contractor';
+                            } else {
+                                roleInp.value = 'Member';
+                            }
+                        }
+                    }
+                    if (emailInp && match.email && !emailInp.value) emailInp.value = match.email;
+                    if (phoneInp && match.phone && !phoneInp.value) phoneInp.value = match.phone;
+                }
+            }
+        }
+        window.handleDashboardMemberNameInput = handleDashboardMemberNameInput;
+
+        // Member name fields are plain free-text inputs: no suggestion dropdown,
+        // no datalist. Browser autofill is suppressed via autocomplete="new-password"
+        // and neutral field names. Typing an exact existing member's name still
+        // auto-fills role/email/phone via handleDashboardMemberNameInput().
+
+        function renumberMembers() {
+            const rows = document.querySelectorAll('#members-tbody .member-row');
+            rows.forEach((tr, i) => {
+                const no = tr.querySelector('.member-no');
+                if (no) no.textContent = i + 1;
+            });
+        }
+
+        function createMemberRow(index) {
+            var inputStyle = 'width:100%;padding:8px 12px;font-size:13.5px;border:1px solid #e2e8f0;border-radius:8px;box-sizing:border-box;background:#ffffff;';
+
+            // #-cell
+            var tdNum = document.createElement('td');
+            tdNum.style.cssText = 'text-align:center;padding:10px 12px;font-size:13px;color:#64748b;';
+            var span = document.createElement('span');
+            span.className = 'member-no';
+            span.textContent = index;
+            tdNum.appendChild(span);
+
+            // Name cell — free text input with autocomplete (datalist options only, no browser autofill)
+            var tdName = document.createElement('td');
+            tdName.style.cssText = 'padding:10px 12px;';
+            var inpName = document.createElement('input');
+            inpName.type = 'text';
+            inpName.className = 'member-name';
+            inpName.placeholder = 'Full name';
+            inpName.style.cssText = inputStyle;
+            inpName.setAttribute('autocomplete', 'new-password');
+            inpName.setAttribute('name', 'team-member-name-field');
+            inpName.oninput = function () { handleDashboardMemberNameInput(this); };
+            tdName.appendChild(inpName);
+
+            // Role cell
+            var tdRole = document.createElement('td');
+            tdRole.style.cssText = 'padding:10px 12px;';
+            var inpRole = document.createElement('select');
+            inpRole.className = 'member-role';
+            inpRole.style.cssText = inputStyle;
+            inpRole.setAttribute('name', 'team-member-role-field');
+            [['', '-- Select Role --'], ['Member', 'Member'], ['Contractor', 'Contractor'], ['Sub-contractor/Supplier/Vendor', 'Sub-contractor / Supplier / Vendor']].forEach(function (o) {
+                var opt = document.createElement('option');
+                opt.value = o[0]; opt.textContent = o[1];
+                inpRole.appendChild(opt);
+            });
+            tdRole.appendChild(inpRole);
+
+            // Email cell
+            var tdEmail = document.createElement('td');
+            tdEmail.style.cssText = 'padding:10px 12px;';
+            var inpEmail = document.createElement('input');
+            inpEmail.type = 'email'; inpEmail.className = 'member-email';
+            inpEmail.placeholder = 'name@email.com'; inpEmail.style.cssText = inputStyle;
+            inpEmail.setAttribute('autocomplete', 'new-password');
+            inpEmail.setAttribute('name', 'team-member-email-field');
+            tdEmail.appendChild(inpEmail);
+
+            // Phone cell
+            var tdPhone = document.createElement('td');
+            tdPhone.style.cssText = 'padding:10px 12px;';
+            var inpPhone = document.createElement('input');
+            inpPhone.type = 'tel'; inpPhone.className = 'member-phone';
+            inpPhone.placeholder = '+673 ...'; inpPhone.style.cssText = inputStyle;
+            inpPhone.setAttribute('autocomplete', 'off');
+            inpPhone.setAttribute('name', 'team-member-phone-field');
+            tdPhone.appendChild(inpPhone);
+
+            // Remove-btn cell
+            var tdBtn = document.createElement('td');
+            tdBtn.style.cssText = 'text-align:center;padding:10px 12px;';
+            var btn = document.createElement('button');
+            btn.type = 'button'; btn.className = 'btn-remove-member';
+            btn.title = 'Remove member';
+            btn.style.cssText = 'background:transparent;border:none;color:#ef4444;cursor:pointer;padding:6px;display:inline-flex;align-items:center;justify-content:center;';
+            btn.onclick = function () { removeMemberRow(this); };
+            var svgNS = 'http://www.w3.org/2000/svg';
+            var svg = document.createElementNS(svgNS, 'svg');
+            svg.setAttribute('width', '17'); svg.setAttribute('height', '17');
+            svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', '#ef4444');
+            svg.setAttribute('viewBox', '0 0 24 24');
+            var pathEl = document.createElementNS(svgNS, 'path');
+            pathEl.setAttribute('stroke-linecap', 'round');
+            pathEl.setAttribute('stroke-linejoin', 'round');
+            pathEl.setAttribute('stroke-width', '2');
+            pathEl.setAttribute('d', 'M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16');
+            svg.appendChild(pathEl);
+            btn.appendChild(svg);
+            tdBtn.appendChild(btn);
+
+            var tr = document.createElement('tr');
+            tr.className = 'member-row';
+            tr.style.cssText = 'border-bottom:1px solid #f1f5f9;';
+            tr.appendChild(tdNum);
+            tr.appendChild(tdName);
+            tr.appendChild(tdRole);
+            tr.appendChild(tdEmail);
+            tr.appendChild(tdPhone);
+            tr.appendChild(tdBtn);
+            return tr;
+        }
+
+        function resetMembersTable() {
+            const tbody = document.getElementById('members-tbody');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+            tbody.appendChild(createMemberRow(1));
+        }
+        window.resetMembersTable = resetMembersTable;
+
+        function addMemberRow() {
+            try {
+                const tbody = document.getElementById('members-tbody');
+                if (!tbody) {
+                    console.error('members-tbody not found');
+                    return;
+                }
+                const count = tbody.querySelectorAll('.member-row').length + 1;
+                const tr = createMemberRow(count);
+                tbody.appendChild(tr);
+                renumberMembers();
+                tr.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                const nameInput = tr.querySelector('.member-name');
+                if (nameInput) nameInput.focus();
+            } catch (err) {
+                console.error('addMemberRow error:', err);
+            }
+        }
+        window.addMemberRow = addMemberRow;
+
+        function removeMemberRow(btn) {
+            const row = btn.closest('tr');
+            if (row) row.remove();
+            const tbody = document.getElementById('members-tbody');
+            if (tbody && tbody.querySelectorAll('.member-row').length === 0) {
+                resetMembersTable();
+            } else {
+                renumberMembers();
+            }
+        }
+        window.removeMemberRow = removeMemberRow;
+
+        // Global Event Delegation (Guaranteed fallback click catcher)
+        document.addEventListener('click', function (e) {
+            const addBtn = e.target.closest('#btn-add-member, .btn-add-member');
+            if (addBtn) {
+                e.preventDefault();
+                addMemberRow();
+                return;
+            }
+            const removeBtn = e.target.closest('.btn-remove-member');
+            if (removeBtn) {
+                e.preventDefault();
+                removeMemberRow(removeBtn);
+                return;
+            }
+        });
+
+        async function initDashboard() {
+            // Forward to specific project dashboard if project_id is provided in URL
+            const urlParams = new URLSearchParams(window.location.search);
+            const queryProjectId = Number(urlParams.get('project_id') || urlParams.get('id'));
+            if (Number.isSafeInteger(queryProjectId) && queryProjectId > 0) {
+                window.location.href = `project-dashboard.html?project_id=${queryProjectId}`;
+                return;
+            }
+
+            if (window.authReady) {
+                try {
+                    await Promise.race([
+                        window.authReady,
+                        new Promise(resolve => setTimeout(resolve, 2000))
+                    ]);
+                } catch (e) {
+                    console.warn('[Dashboard] authReady note:', e);
+                }
+            }
+            // Use the global Supabase client from auth-guard.js
+            let db = window.db || null;
+
+            // Helper: Sync project table members directly into team_members table
+            // Defined early to guarantee it is in scope when submit handler fires
+            async function syncTeamMembersTable(targetProjectId, memberList, currentUserId, isEdit) {
+                if (!targetProjectId || !Array.isArray(memberList) || !db) return;
+                try {
+                    const { data: existingRows, error: fetchErr } = await db
+                        .from('team_members').select('*').eq('project_id', targetProjectId);
+                    if (fetchErr) console.warn('Could not query team_members for sync:', fetchErr);
+                    const existingList = Array.isArray(existingRows) ? existingRows : [];
+                    const existingByName = new Map();
+                    existingList.forEach(item => {
+                        const k = (item.name || '').trim().toLowerCase();
+                        if (k) existingByName.set(k, item);
+                    });
+                    if (isEdit && existingList.length > 0) {
+                        const currentNames = new Set(memberList.map(m => (m.name || '').trim().toLowerCase()).filter(Boolean));
+                        const toDeleteIds = existingList
+                            .filter(item => !currentNames.has((item.name || '').trim().toLowerCase()))
+                            .map(item => item.team_member_id).filter(Boolean);
+                        if (toDeleteIds.length > 0) {
+                            const { error: delErr } = await db.from('team_members').delete().in('team_member_id', toDeleteIds);
+                            if (delErr) console.warn('Could not delete removed team_members:', delErr);
+                        }
+                    }
+                    for (const m of memberList) {
+                        const name = (m.name || '').trim();
+                        if (!name) continue;
+                        const existing = existingByName.get(name.toLowerCase());
+                        const payload = {
+                            project_id: targetProjectId,
+                            name: name,
+                            role: m.role ? m.role.trim() : null,
+                            email: m.email ? m.email.trim() : null,
+                            phone: m.phone ? m.phone.trim() : null
+                        };
+                        if (existing && existing.team_member_id) {
+                            const { error: updateErr } = await db.from('team_members').update(payload).eq('team_member_id', existing.team_member_id);
+                            if (updateErr) console.warn('Could not update team_member:', updateErr);
+                        } else {
+                            if (currentUserId) payload.user_id = currentUserId;
+                            const { error: insertErr } = await db.from('team_members').insert([payload]);
+                            if (insertErr) console.warn('Could not insert team_member:', insertErr);
+                        }
+                    }
+                } catch (err) {
+                    console.error('Failed to sync team_members table:', err);
+                }
+            }
+
+            const authGuard = document.getElementById('auth-guard');
+            const userDisplayEmail = document.getElementById('user-display-email');
+            const logoutBtn = document.getElementById('logout-btn');
+            const projectsContainer = document.getElementById('projects-container');
+
+            // Modal elements
+            const projectModal = document.getElementById('project-modal');
+            const openModalBtn = document.getElementById('open-modal-btn');
+            const closeModalBtn = document.getElementById('close-modal-btn');
+            const cancelModalBtn = document.getElementById('cancel-modal-btn');
+            const projectForm = document.getElementById('project-form');
+
+            // Wire up modal opening and closing immediately
+            let editingProjectId = null;
+
+            const closeModal = () => {
+                projectModal.classList.remove('active');
+                projectForm.reset();
+                window.resetMembersTable();
+                editingProjectId = null;
+                const titleEl = projectModal.querySelector('.modal-header h3');
+                if (titleEl) titleEl.textContent = 'Create New Project';
+                const submitBtn = document.getElementById('submit-project-btn');
+                if (submitBtn) submitBtn.textContent = 'Create Project';
+            };
+
+            function openEditProjectModal(project) {
+                editingProjectId = project.id || project.project_id;
+                const titleEl = projectModal.querySelector('.modal-header h3');
+                if (titleEl) titleEl.textContent = 'Edit Project';
+                const submitBtn = document.getElementById('submit-project-btn');
+                if (submitBtn) submitBtn.textContent = 'Save Changes';
+
+                document.getElementById('project-name').value = project.title || project.project_name || '';
+                document.getElementById('project-manager').value = project.project_manager || '';
+                document.getElementById('project-desc').value = project.description || '';
+                document.getElementById('project-status').value = project.status || 'Planning';
+                document.getElementById('project-progress').value = project.progress != null ? project.progress : 0;
+                document.getElementById('project-company').value = project.company || '';
+                document.getElementById('project-department').value = project.department || '';
+                document.getElementById('project-contract-ref').value = project.contract_reference || '';
+                document.getElementById('project-contract-date').value = project.contract_signed_date || '';
+                document.getElementById('project-start').value = project.startDate || project.start_date || '';
+                document.getElementById('project-duration').value = project.duration_months || '';
+                document.getElementById('project-due').value = project.dueDate || project.end_date || '';
+
+                const tbody = document.getElementById('members-tbody');
+                if (tbody) {
+                    tbody.innerHTML = '';
+                    const members = Array.isArray(project.team_members) ? project.team_members : [];
+                    if (members.length > 0) {
+                        members.forEach((m, idx) => {
+                            const tr = createMemberRow(idx + 1);
+                            const nameInp = tr.querySelector('.member-name');
+                            const roleInp = tr.querySelector('.member-role');
+                            const emailInp = tr.querySelector('.member-email');
+                            const phoneInp = tr.querySelector('.member-phone');
+                            const parsed = parseProjMemberEntry(m);
+                            if (parsed && typeof parsed === 'object') {
+                                if (nameInp) nameInp.value = parsed.name || '';
+                                if (roleInp && parsed.role) {
+                                    const rawRole = parsed.role;
+                                    const hasOpt = Array.from(roleInp.options || []).some(opt => opt.value === rawRole);
+                                    if (hasOpt) {
+                                        roleInp.value = rawRole;
+                                    } else {
+                                        const r = rawRole.toLowerCase();
+                                        if (r.includes('sub') || r.includes('vendor') || r.includes('supplier')) {
+                                            roleInp.value = 'Sub-contractor/Supplier/Vendor';
+                                        } else if (r.includes('contractor')) {
+                                            roleInp.value = 'Contractor';
+                                        } else {
+                                            roleInp.value = 'Member';
+                                        }
+                                    }
+                                }
+                                if (emailInp) emailInp.value = parsed.email || '';
+                                if (phoneInp) phoneInp.value = parsed.phone || '';
+                            }
+                            tbody.appendChild(tr);
+                        });
+                    } else {
+                        tbody.appendChild(createMemberRow(1));
+                    }
+                }
+
+                loadDashboardExistingMembers();
+                projectModal.classList.add('active');
+                const modalBody = document.querySelector('.modal-body');
+                if (modalBody) modalBody.scrollTop = 0;
+                const nameInput = document.getElementById('project-name');
+                if (nameInput) nameInput.focus();
+            }
+
+            if (openModalBtn) {
+                openModalBtn.addEventListener('click', () => {
+                    if (!isCurrentUserPM()) {
+                        alert('Only Project Managers can create projects.');
+                        return;
+                    }
+                    editingProjectId = null;
+                    const titleEl = projectModal.querySelector('.modal-header h3');
+                    if (titleEl) titleEl.textContent = 'Create New Project';
+                    const submitBtn = document.getElementById('submit-project-btn');
+                    if (submitBtn) submitBtn.textContent = 'Create Project';
+                    projectForm.reset();
+                    projectModal.classList.add('active');
+                    const modalBody = document.querySelector('.modal-body');
+                    if (modalBody) modalBody.scrollTop = 0;
+                    window.resetMembersTable();
+                    loadDashboardExistingMembers();
+                    const nameInput = document.getElementById('project-name');
+                    if (nameInput) nameInput.focus();
+                });
+            }
+
+            if (closeModalBtn) closeModalBtn.addEventListener('click', closeModal);
+            if (cancelModalBtn) cancelModalBtn.addEventListener('click', closeModal);
+
+            if (projectModal) {
+                projectModal.addEventListener('click', (e) => {
+                    if (e.target === projectModal) closeModal();
+                });
+            }
+
+            function recalcClosingDate() {
+                const startEl = document.getElementById('project-start');
+                const durEl = document.getElementById('project-duration');
+                const dueEl = document.getElementById('project-due');
+                if (!startEl || !durEl || !dueEl) return;
+                const start = startEl.value;
+                const duration = parseInt(durEl.value, 10);
+                if (!start || !duration || duration < 1) {
+                    dueEl.value = '';
+                    return;
+                }
+                const d = new Date(start + 'T00:00:00');
+                d.setMonth(d.getMonth() + duration);
+                const yyyy = d.getFullYear();
+                const mm = String(d.getMonth() + 1).padStart(2, '0');
+                const dd = String(d.getDate()).padStart(2, '0');
+                dueEl.value = `${yyyy}-${mm}-${dd}`;
+            }
+
+            const startInput = document.getElementById('project-start');
+            const durInput = document.getElementById('project-duration');
+            if (startInput) startInput.addEventListener('change', recalcClosingDate);
+            if (durInput) durInput.addEventListener('input', recalcClosingDate);
+
+            if (authGuard) authGuard.style.display = 'none';
+
+            // 2. Sign out handling
+            logoutBtn.addEventListener('click', async () => {
+                localStorage.removeItem('active_project');
+                if (window.handleLogout) {
+                    await window.handleLogout();
+                } else {
+                    if (db) await db.auth.signOut();
+                    window.location.href = 'index.html';
+                }
+            });
+
+            let projects = [];
+            let currentUserId = null;
+            let assignedProjectIds = new Set();
+            let currentUserEmail = (sessionStorage.getItem('cached_user_email') || localStorage.getItem('cached_user_email') || '').trim().toLowerCase();
+
+            // Seed assignedProjectIds from cached active project if present
+            try {
+                const ap = JSON.parse(localStorage.getItem('active_project') || '{}');
+                const pid = Number(ap.project_id || ap.id);
+                if (Number.isSafeInteger(pid) && pid > 0) assignedProjectIds.add(pid);
+            } catch (e) { }
+
+            function isCurrentUserPM() {
+                if (typeof window.isProjectManager === 'function') {
+                    if (window.isProjectManager()) return true;
+                }
+                const role = window.__userRole || sessionStorage.getItem('cached_user_role') || localStorage.getItem('cached_user_role');
+                return role === 'PROJECT_MANAGER' || role === 'ADMIN';
+            }
+
+            function isProjectVisibleToUser(project) {
+                if (isCurrentUserPM()) return true;
+                if (!project) return false;
+                const pid = Number(project.id || project.project_id);
+                if (Number.isSafeInteger(pid) && assignedProjectIds.has(pid)) return true;
+                if (currentUserId && project.owner_user_id && String(project.owner_user_id) === String(currentUserId)) return true;
+                if (currentUserEmail && Array.isArray(project.team_members)) {
+                    const match = project.team_members.some(m => {
+                        if (!m) return false;
+                        if (typeof m === 'string' && m.toLowerCase().includes(currentUserEmail)) return true;
+                        if (m.email && String(m.email).trim().toLowerCase() === currentUserEmail) return true;
+                        return false;
+                    });
+                    if (match) return true;
+                }
+                return false;
+            }
+
+            function getProjects() {
+                return projects;
+            }
+
+            function saveProjects(nextProjects) {
+                projects = nextProjects;
+            }
+
+            function normalizeProject(row) {
+                return {
+                    ...row,
+                    id: row.project_id,
+                    project_id: row.project_id,
+                    title: row.project_name,
+                    status: ({
+                        PLANNING: 'Planning',
+                        ONGOING: 'In Progress',
+                        ON_HOLD: 'On Hold',
+                        COMPLETED: 'Completed',
+                        CANCELLED: 'Cancelled'
+                    })[row.status] || row.status,
+                    startDate: row.start_date || '',
+                    dueDate: row.end_date || ''
+                };
+            }
+
+            function projectStatusToDatabase(status) {
+                return ({
+                    'In Progress': 'ONGOING',
+                    Planning: 'PLANNING',
+                    Completed: 'COMPLETED',
+                    'On Hold': 'ON_HOLD',
+                    Cancelled: 'CANCELLED'
+                })[status] || 'PLANNING';
+            }
+
+            function toISODate(value) {
+                const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+                if (!match) return null;
+                const [, year, month, day] = match;
+                const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+                return date.getUTCFullYear() === Number(year) &&
+                    date.getUTCMonth() === Number(month) - 1 &&
+                    date.getUTCDate() === Number(day)
+                    ? value
+                    : null;
+            }
+
+            function getBadgeClass(status) {
+                switch (String(status || 'planning').toLowerCase()) {
+                    case 'in progress': return 'in-progress';
+                    case 'planning': return 'planning';
+                    case 'completed': return 'completed';
+                    case 'on hold': return 'on-hold';
+                    default: return 'planning';
+                }
+            }
+
+            function getProjectProgress(project) {
+                return Math.min(100, Math.max(0, Number(project.progress) || 0));
+            }
+
+            function renderProjects() {
+                const currentProjects = getProjects();
+                const isPM = isCurrentUserPM();
+                const visibleProjects = currentProjects.filter(isProjectVisibleToUser);
+
+                const openModalBtn = document.getElementById('open-modal-btn');
+                if (openModalBtn) {
+                    openModalBtn.style.display = isPM ? '' : 'none';
+                }
+
+                projectsContainer.innerHTML = '';
+                if (!Array.isArray(visibleProjects) || visibleProjects.length === 0) {
+                    if (isPM) {
+                        projectsContainer.innerHTML = `
+                            <div style="grid-column: 1 / -1; text-align: center; padding: 50px 20px; background: #ffffff; border: 1px dashed var(--border); border-radius: var(--radius); margin-top: 10px;">
+                                <div style="width: 56px; height: 56px; margin: 0 auto 16px; background: var(--primary-soft); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--primary);">
+                                    <svg width="28" height="28" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path></svg>
+                                </div>
+                                <h3 style="font-size: 18px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">No Projects Yet</h3>
+                                <p style="font-size: 14px; color: var(--text-muted); margin-bottom: 20px; max-width: 380px; margin-left: auto; margin-right: auto;">Get started by creating your first project to track progress, tasks, and team members.</p>
+                                <button onclick="document.getElementById('open-modal-btn').click()" style="display: inline-flex; align-items: center; gap: 8px; background: var(--primary); color: #fff; border: none; padding: 10px 22px; border-radius: 8px; font-weight: 600; font-size: 14px; cursor: pointer;">
+                                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path></svg>
+                                    <span>Create Project</span>
+                                </button>
+                            </div>
+                        `;
+                    } else {
+                        projectsContainer.innerHTML = `
+                            <div style="grid-column: 1 / -1; text-align: center; padding: 50px 20px; background: #ffffff; border: 1px dashed var(--border); border-radius: var(--radius); margin-top: 10px;">
+                                <div style="width: 56px; height: 56px; margin: 0 auto 16px; background: var(--primary-soft); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--primary);">
+                                    <svg width="28" height="28" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                                </div>
+                                <h3 style="font-size: 18px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">No Assigned Projects</h3>
+                                <p style="font-size: 14px; color: var(--text-muted); margin-bottom: 0; max-width: 420px; margin-left: auto; margin-right: auto;">You have not been assigned to any projects yet. Please contact your Project Manager to be added to a project hub.</p>
+                            </div>
+                        `;
+                    }
+                    return;
+                }
+
+                visibleProjects.forEach(project => {
+                    try {
+                        if (!project) return;
+                        const progVal = getProjectProgress(project);
+                        const card = document.createElement('div');
+                        card.className = 'project-card';
+                        const actionsHtml = isPM ? `
+                            <button class="btn-edit-card" style="background:transparent;border:none;color:#2563eb;cursor:pointer;padding:4px;display:inline-flex;align-items:center;justify-content:center;" title="Edit project">
+                                <svg width="16" height="16" fill="none" stroke="#2563eb" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                            </button>
+                            <button class="btn-delete-card" style="background:transparent;border:none;color:#ef4444;cursor:pointer;padding:4px;display:inline-flex;align-items:center;justify-content:center;" title="Delete project">
+                                <svg width="16" height="16" fill="none" stroke="#ef4444" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                            </button>
+                        ` : '';
+
+                        card.innerHTML = `
+                            <div>
+                                <div class="card-top">
+                                    <h3 class="card-title">${escapeHtml(project.title || 'Untitled Project')}</h3>
+                                    <div style="display: flex; align-items: center; gap: 8px;">
+                                        <span class="badge ${getBadgeClass(project.status)}">${escapeHtml(project.status || 'Planning')}</span>
+                                        ${actionsHtml}
+                                    </div>
+                                </div>
+                                <p class="card-desc">${escapeHtml(project.description || '')}</p>
+                            </div>
+                            <div>
+                                <div class="card-progress-area">
+                                    <div class="progress-header">
+                                        <span class="progress-label">Progress</span>
+                                        <span class="progress-percent">${progVal}%</span>
+                                    </div>
+                                    <div class="progress-track">
+                                        <div class="progress-bar-fill" style="width: ${progVal}%;"></div>
+                                    </div>
+                                </div>
+                                <div class="card-footer">
+                                    <span>${escapeHtml(project.startDate || '')}</span>
+                                    <span>${escapeHtml(project.dueDate || '')}</span>
+                                </div>
+                            </div>
+                        `;
+                        card.style.cursor = 'pointer';
+                        card.addEventListener('click', () => {
+                            const toSave = { ...project, progress: progVal };
+                            localStorage.setItem('active_project', JSON.stringify(toSave));
+                            window.location.href = `project-dashboard.html?project_id=${project.id}`;
+                        });
+                        const editBtn = card.querySelector('.btn-edit-card');
+                        if (editBtn) {
+                            editBtn.addEventListener('click', (e) => {
+                                e.stopPropagation();
+                                openEditProjectModal(project);
+                            });
+                        }
+
+                        const deleteBtn = card.querySelector('.btn-delete-card');
+                        if (deleteBtn) {
+                            deleteBtn.addEventListener('click', async (e) => {
+                                e.stopPropagation();
+                                if (confirm(`Are you sure you want to delete "${project.title}"?`)) {
+                                    try {
+                                        const { data, error } = await db.from('projects').delete()
+                                            .eq('project_id', project.id)
+                                            .select('project_id').maybeSingle();
+                                        if (error) throw error;
+                                        if (!data) throw new Error('No matching project was deleted.');
+                                        saveProjects(getProjects().filter(p => p.id !== project.id));
+                                        if (Number(JSON.parse(localStorage.getItem('active_project') || '{}').id) === Number(project.id)) {
+                                            localStorage.removeItem('active_project');
+                                        }
+                                        renderProjects();
+                                    } catch (err) {
+                                        console.error('Delete project error:', err);
+                                        alert('Project was not deleted from Supabase: ' + (err.message || err));
+                                    }
+                                }
+                            });
+                        }
+
+                        projectsContainer.appendChild(card);
+                    } catch (cardErr) {
+                        console.error('Card render error:', cardErr, project);
+                    }
+                });
+            }
+
+            function escapeHtml(str) {
+                if (str === null || str === undefined) return '';
+                if (typeof str !== 'string') {
+                    if (typeof str === 'object') {
+                        try { str = JSON.stringify(str); } catch (e) { str = String(str); }
+                    } else {
+                        str = String(str);
+                    }
+                }
+                return str.replace(/[&<>'"]/g, tag => ({
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    "'": '&#39;',
+                    '"': '&quot;'
+                }[tag] || tag));
+            }
+
+            // 1. Instant cache load (never shows a blank dashboard if data was cached)
+            try {
+                const cachedProjects = localStorage.getItem('cached_projects_list');
+                if (cachedProjects) {
+                    const parsed = JSON.parse(cachedProjects);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        projects = parsed.map(normalizeProject);
+                        renderProjects();
+                    }
+                }
+            } catch (e) { }
+
+            // 2. Fresh fetch from Supabase
+            try {
+                if (!db) {
+                    db = window.db || (window.supabase && window.supabase.createClient ? window.supabase.createClient(
+                        (window.__PROJECT_HUB_CONFIG__ && window.__PROJECT_HUB_CONFIG__.supabaseUrl) || '',
+                        (window.__PROJECT_HUB_CONFIG__ && window.__PROJECT_HUB_CONFIG__.supabaseAnonKey) || '',
+                        { auth: { storage: window.createSupabaseAuthStorage ? window.createSupabaseAuthStorage() : localStorage } }
+                    ) : null);
+                }
+                if (!db) throw new Error('Supabase client is not available.');
+
+                const { data: authData } = await db.auth.getUser();
+                if (authData && authData.user) {
+                    currentUserId = authData.user.id;
+                    if (!currentUserEmail && authData.user.email) {
+                        currentUserEmail = authData.user.email.trim().toLowerCase();
+                    }
+                }
+
+                // If user is a team member, query their assigned projects from team_members table
+                if (!isCurrentUserPM()) {
+                    try {
+                        if (currentUserId) {
+                            const { data: uidRows } = await db.from('team_members').select('project_id').eq('user_id', currentUserId);
+                            (uidRows || []).forEach(r => { if (r.project_id) assignedProjectIds.add(Number(r.project_id)); });
+                        }
+                        if (currentUserEmail) {
+                            const { data: emailRows } = await db.from('team_members').select('project_id').ilike('email', currentUserEmail);
+                            (emailRows || []).forEach(r => { if (r.project_id) assignedProjectIds.add(Number(r.project_id)); });
+                        }
+                    } catch (mErr) {
+                        console.warn('[Dashboard] Could not query assigned team_members:', mErr);
+                    }
+                }
+
+                const { data, error } = await db.from('projects').select('*')
+                    .order('project_id', { ascending: true });
+                if (error) throw error;
+                projects = (data || []).map(normalizeProject);
+                try {
+                    localStorage.setItem('cached_projects_list', JSON.stringify(data || []));
+                } catch (e) { }
+            } catch (err) {
+                console.error('Load projects error:', err);
+                // If we already rendered from cache, keep the cached view instead of clearing
+                if (!projects || projects.length === 0) {
+                    projectsContainer.innerHTML = `<p class="empty-projects" style="grid-column: 1 / -1; padding: 20px; color: var(--text-muted);">Projects could not be loaded from Supabase: ${escapeHtml(err.message || 'Unknown error')}</p>`;
+                }
+                if (typeof window.revealPage === 'function') window.revealPage();
+                return;
+            }
+            renderProjects();
+            if (typeof window.revealPage === 'function') window.revealPage();
+
+            // Handle Add Project submit
+            projectForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const name = document.getElementById('project-name').value.trim();
+                const desc = document.getElementById('project-desc').value.trim();
+                const status = document.getElementById('project-status').value;
+                const progress = parseInt(document.getElementById('project-progress').value, 10) || 0;
+                const start = document.getElementById('project-start').value.trim();
+                const due = document.getElementById('project-due').value.trim();
+                const manager = document.getElementById('project-manager').value.trim();
+                const company = document.getElementById('project-company').value.trim();
+                const department = document.getElementById('project-department').value.trim();
+                const contractRef = document.getElementById('project-contract-ref').value.trim();
+                const contractDate = document.getElementById('project-contract-date').value.trim() || null;
+                const duration = parseInt(document.getElementById('project-duration').value, 10) || null;
+                const memberRows = [...document.querySelectorAll('#members-tbody .member-row')];
+                for (let i = 0; i < memberRows.length; i++) {
+                    const row = memberRows[i];
+                    const mName = row.querySelector('.member-name')?.value.trim() || '';
+                    const mRole = row.querySelector('.member-role')?.value.trim() || '';
+                    const mEmail = row.querySelector('.member-email')?.value.trim() || '';
+                    const mPhone = row.querySelector('.member-phone')?.value.trim() || '';
+                    if (!mName && (mRole || mEmail || mPhone)) {
+                        alert(`Please enter a Name for team member #${i + 1}, or remove the row.`);
+                        row.querySelector('.member-name')?.focus();
+                        return;
+                    }
+                }
+
+                const memberList = memberRows.map(row => {
+                    return {
+                        name: row.querySelector('.member-name')?.value.trim() || '',
+                        role: row.querySelector('.member-role')?.value.trim() || '',
+                        email: row.querySelector('.member-email')?.value.trim() || '',
+                        phone: row.querySelector('.member-phone')?.value.trim() || ''
+                    };
+                }).filter(m => m.name);
+
+                const memberPayload = memberList.map(m => {
+                    if (m.role || m.email || m.phone) {
+                        return JSON.stringify(m);
+                    }
+                    return m.name;
+                });
+
+                const startDate = toISODate(start);
+                const dueDate = toISODate(due);
+                if (!startDate || !dueDate) {
+                    alert('Enter a valid start date and project duration.');
+                    return;
+                }
+
+                // Defensive RLS guard: the insert must carry the signed-in user's id.
+                try {
+                    if (!currentUserId) {
+                        const { data: authData, error: authError } = await db.auth.getUser();
+                        if (authError) throw authError;
+                        if (!authData || !authData.user) {
+                            alert('Your session has expired. Please sign in again.');
+                            window.location.href = 'index.html';
+                            return;
+                        }
+                        currentUserId = authData.user.id;
+                    }
+                } catch (authErr) {
+                    console.error('Auth refresh error:', authErr);
+                    alert('Could not confirm your sign-in. Please sign in again.');
+                    window.location.href = 'index.html';
+                    return;
+                }
+
+                if (editingProjectId) {
+                    try {
+                        const { data, error } = await db.from('projects').update({
+                            project_name: name,
+                            status: projectStatusToDatabase(status),
+                            description: desc,
+                            progress,
+                            start_date: startDate,
+                            end_date: dueDate,
+                            project_manager: manager || null,
+                            company: company || null,
+                            department: department || null,
+                            contract_reference: contractRef || null,
+                            contract_signed_date: contractDate || null,
+                            duration_months: duration || null,
+                            team_members: memberPayload.length ? memberPayload : null
+                        }).eq('project_id', editingProjectId).select().single();
+                        if (error) throw error;
+
+                        await syncTeamMembersTable(editingProjectId, memberList, currentUserId, true);
+
+
+                        const updatedNorm = normalizeProject(data);
+                        const idx = projects.findIndex(p => p.id === editingProjectId);
+                        if (idx !== -1) {
+                            projects[idx] = updatedNorm;
+                        } else {
+                            projects.unshift(updatedNorm);
+                        }
+
+                        try {
+                            const act = JSON.parse(localStorage.getItem('active_project') || '{}');
+                            if (Number(act.id || act.project_id) === Number(editingProjectId)) {
+                                localStorage.setItem('active_project', JSON.stringify({ ...updatedNorm, progress }));
+                            }
+                        } catch (e) { }
+
+                        renderProjects();
+                        closeModal();
+                    } catch (err) {
+                        console.error('Update project error:', err);
+                        alert('Project was not updated in Supabase: ' + (err.message || err));
+                    }
+                    return;
+                }
+
+                try {
+                    const { data, error } = await db.from('projects').insert([{
+                        owner_user_id: currentUserId,
+                        project_name: name,
+                        status: projectStatusToDatabase(status),
+                        description: desc,
+                        progress,
+                        start_date: startDate,
+                        end_date: dueDate,
+                        project_manager: manager || null,
+                        company: company || null,
+                        department: department || null,
+                        contract_reference: contractRef || null,
+                        contract_signed_date: contractDate || null,
+                        duration_months: duration || null,
+                        team_members: memberPayload.length ? memberPayload : null
+                    }]).select().single();
+                    if (error) throw error;
+
+                    const newProjectId = data.project_id || data.id;
+                    await syncTeamMembersTable(newProjectId, memberList, currentUserId, false);
+
+                    // NOTE: team_members table is only populated via the "+ Assign Member" flow on team-members.html
+                    // Members entered here are stored in projects.team_members (JSON) for display only.
+
+                    projects.unshift(normalizeProject(data));
+                    renderProjects();
+                    closeModal();
+                } catch (err) {
+                    console.error('Create project error:', err);
+                    if (err.code === '42501') {
+                        alert('Project was not saved: the database rejected this insert (row-level security).\n\n' +
+                            'This is a Supabase policy problem, not this page. Open supabase/fix-project-insert-rls.sql, paste it into the Supabase SQL Editor and run it there.');
+                    } else {
+                        alert('Project was not saved to Supabase: ' + (err.message || err));
+                    }
+                }
+            });
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initDashboard);
+        } else {
+            initDashboard();
+        }
+    </script>
+    <script src="notifications.js"></script>
+</body>
+
+</html>

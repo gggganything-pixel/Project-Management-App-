@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project Details - Project Management</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <!-- Supabase JS SDK & Central Auth Guard (loaded in head for immediate protection) -->
+    <script src="supabase.js"></script>
+    <script src="/api/public-config"></script>
+    <script src="config.js"></script>
+    <script src="auth-guard.js"></script>
+    <style>
+        :root {
+            --sidebar-bg: #0c2d48;
+            --sidebar-hover: #145da0;
+            --sidebar-active: #0e86d4;
+            --sidebar-text: #b1d4e0;
+            --sidebar-text-active: #ffffff;
+            --bg: #f8fafc;
+            --surface: #ffffff;
+            --border: #e2e8f0;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --primary: #0b5d73;
+            --primary-hover: #084758;
+            --radius-lg: 12px;
+            --radius-md: 8px;
+            --radius-sm: 6px;
+            --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        aside.sidebar {
+            width: 260px;
+            background-color: var(--sidebar-bg);
+            color: var(--sidebar-text);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            flex-shrink: 0;
+            min-height: 100vh;
+            border-right: 1px solid rgba(255, 255, 255, 0.06);
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            overflow-y: auto;
+            transition: margin-left 0.25s ease, transform 0.25s ease;
+        }
+
+        aside.sidebar.closed {
+            margin-left: -260px;
+        }
+
+        .sidebar-edge-toggle {
+            position: fixed;
+            top: 22px;
+            left: 246px;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background-color: var(--sidebar-bg);
+            border: 1.5px solid rgba(255, 255, 255, 0.2);
+            color: var(--sidebar-text);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 60;
+            transition: left 0.25s ease, background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+        }
+
+        .sidebar-edge-toggle:hover {
+            background-color: var(--primary);
+            color: #ffffff;
+            border-color: var(--primary);
+        }
+
+        .sidebar-edge-toggle svg {
+            transition: transform 0.25s ease;
+        }
+
+        .sidebar-edge-toggle.closed {
+            left: 12px;
+            background-color: #1e293b;
+            color: #ffffff;
+        }
+
+        .sidebar-edge-toggle.closed svg {
+            transform: rotate(180deg);
+        }
+
+        .sidebar-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background-color: rgba(15, 23, 42, 0.45);
+            backdrop-filter: blur(2px);
+            z-index: 45;
+        }
+
+        .sidebar-top {
+            padding: 24px 20px;
+        }
+
+        .back-projects-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: #64748b;
+            text-decoration: none;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            margin-bottom: 18px;
+            transition: color 0.15s ease;
+        }
+
+        .back-projects-link:hover {
+            color: #cbd5e1;
+        }
+
+        .sidebar-brand {
+            color: #ffffff;
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 28px;
+        }
+
+        .nav-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .nav-item a {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 14px;
+            color: var(--sidebar-text);
+            text-decoration: none;
+            font-size: 13.5px;
+            font-weight: 500;
+            border-radius: var(--radius-sm);
+            transition: all 0.15s ease;
+        }
+
+        .nav-item a svg {
+            width: 18px;
+            height: 18px;
+            flex-shrink: 0;
+        }
+
+        .nav-item a:hover {
+            color: #ffffff;
+            background-color: var(--sidebar-hover);
+        }
+
+        .nav-item.active a {
+            color: var(--sidebar-text-active);
+            background-color: var(--sidebar-active);
+            font-weight: 600;
+        }
+
+        /* Sidebar Profile */
+        .sidebar-bottom {
+            padding: 18px 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.07);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            width: 100%;
+        }
+
+        .avatar {
+            width: 34px;
+            height: 34px;
+            background-color: #334155;
+            color: #fff;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 13px;
+        }
+
+        .user-name {
+            color: #f1f5f9;
+            font-size: 13px;
+            font-weight: 600;
+            flex: 1;
+        }
+
+        .btn-sidebar-logout {
+            background: transparent;
+            border: none;
+            color: #64748b;
+            cursor: pointer;
+            padding: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 6px;
+            transition: all 0.15s ease;
+        }
+
+        .btn-sidebar-logout:hover {
+            color: #ef4444;
+            background-color: rgba(239, 68, 68, 0.1);
+        }
+
+        /* Main Form Area */
+        main.main-content {
+            flex: 1;
+            padding: 36px 48px 60px;
+            max-width: 960px;
+        }
+
+        .btn-back {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-main);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 14px;
+            margin-bottom: 24px;
+            cursor: pointer;
+            transition: color 0.15s ease;
+        }
+
+        .btn-back:hover {
+            color: var(--primary);
+        }
+
+        .page-title {
+            font-size: 26px;
+            font-weight: 700;
+            margin-bottom: 24px;
+            color: var(--text-main);
+            letter-spacing: -0.01em;
+        }
+
+        /* Form Card */
+        .form-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 32px;
+            box-shadow: var(--shadow-card);
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .form-card[hidden] {
+            display: none;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .form-group label {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 11px 14px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            font-size: 14px;
+            font-family: inherit;
+            color: var(--text-main);
+            background-color: #ffffff;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+            outline: none;
+        }
+
+        .form-group input::placeholder,
+        .form-group textarea::placeholder {
+            color: #94a3b8;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(11, 93, 115, 0.12);
+        }
+
+        .form-group textarea {
+            min-height: 85px;
+            resize: vertical;
+            line-height: 1.5;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        /* Progress Slider */
+        .progress-section {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 4px;
+        }
+
+        .progress-label-wrap {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .progress-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .progress-slider {
+            width: 100%;
+            -webkit-appearance: none;
+            appearance: none;
+            height: 7px;
+            border-radius: 9999px;
+            background: #e2e8f0;
+            outline: none;
+            cursor: pointer;
+        }
+
+        .progress-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 3px solid var(--primary);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+            cursor: pointer;
+            transition: transform 0.1s ease;
+        }
+
+        .progress-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+
+        /* Save Button */
+        .btn-save {
+            width: 100%;
+            background-color: var(--primary);
+            color: #ffffff;
+            border: none;
+            padding: 14px;
+            font-size: 15px;
+            font-weight: 600;
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            transition: background-color 0.2s ease, transform 0.1s ease;
+            font-family: inherit;
+            margin-top: 10px;
+        }
+
+        .btn-save:hover {
+            background-color: var(--primary-hover);
+        }
+
+        .btn-save:active {
+            transform: scale(0.99);
+        }
+
+        @media (max-width: 768px) {
+            body {
+                flex-direction: column;
+            }
+
+            aside.sidebar {
+                width: 100%;
+                height: auto;
+                min-height: unset;
+                position: relative;
+            }
+
+            main.main-content {
+                padding: 24px 20px 48px;
+            }
+
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* ===== SIDEBAR PROFILE BUTTON ===== */
+        .sidebar-profile-btn {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.05);
+            border: none;
+            border-radius: 10px;
+            padding: 10px 12px;
+            cursor: pointer;
+            color: #fff;
+            transition: background 0.2s;
+            text-align: left;
+        }
+
+        .sidebar-profile-btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        .sidebar-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: #4f8ef7;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 15px;
+            color: #fff;
+            flex-shrink: 0;
+            overflow: hidden;
+        }
+
+        .sidebar-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 50%;
+        }
+
+        .sidebar-user-info {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .sidebar-user-name {
+            font-size: 13px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .sidebar-user-sub {
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.45);
+        }
+
+        .sidebar-profile-arrow {
+            width: 14px;
+            height: 14px;
+            opacity: 0.4;
+            flex-shrink: 0;
+        }
+
+        /* ===== PROFILE MODAL ===== */
+        .profile-modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.55);
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(2px);
+        }
+
+        .profile-modal-box {
+            background: #fff;
+            border-radius: 16px;
+            width: 420px;
+            max-width: 95vw;
+            padding: 28px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+            position: relative;
+        }
+
+        .profile-modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+
+        .profile-modal-header h2 {
+            font-size: 20px;
+            font-weight: 700;
+            color: #1a2340;
+            margin: 0;
+        }
+
+        .profile-modal-close {
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: #888;
+            padding: 4px;
+            border-radius: 6px;
+            display: flex;
+        }
+
+        .profile-modal-close:hover {
+            color: #333;
+            background: #f0f0f0;
+        }
+
+        .profile-modal-close svg {
+            width: 20px;
+            height: 20px;
+        }
+
+        .profile-avatar-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .profile-avatar-wrapper {
+            position: relative;
+            width: 90px;
+            height: 90px;
+            margin-bottom: 8px;
+        }
+
+        .profile-avatar-large {
+            width: 90px;
+            height: 90px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #4f8ef7, #1a56db);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 36px;
+            font-weight: 700;
+            color: #fff;
+            overflow: hidden;
+            border: 3px solid #e8edf5;
+        }
+
+        .profile-avatar-large img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 50%;
+        }
+
+        .profile-avatar-upload-btn {
+            position: absolute;
+            bottom: 2px;
+            right: 2px;
+            width: 28px;
+            height: 28px;
+            background: #1a56db;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: #fff;
+            border: 2px solid #fff;
+            transition: background 0.2s;
+        }
+
+        .profile-avatar-upload-btn:hover {
+            background: #1341b0;
+        }
+
+        .profile-avatar-upload-btn svg {
+            width: 14px;
+            height: 14px;
+        }
+
+        .profile-avatar-hint {
+            font-size: 12px;
+            color: #888;
+            margin: 0;
+        }
+
+        .profile-tabs {
+            display: flex;
+            border-bottom: 2px solid #eef0f5;
+            margin-bottom: 20px;
+            gap: 4px;
+        }
+
+        .profile-tab {
+            background: none;
+            border: none;
+            padding: 8px 18px;
+            font-size: 14px;
+            font-weight: 600;
+            color: #888;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            margin-bottom: -2px;
+            transition: all 0.2s;
+        }
+
+        .profile-tab.active {
+            color: #1a56db;
+            border-bottom-color: #1a56db;
+        }
+
+        .profile-tab:hover:not(.active) {
+            color: #444;
+        }
+
+        .profile-form-group {
+            margin-bottom: 16px;
+        }
+
+        .profile-form-group label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: #444;
+            margin-bottom: 6px;
+        }
+
+        .profile-input {
+            width: 100%;
+            padding: 10px 14px;
+            border: 1.5px solid #dde2ee;
+            border-radius: 8px;
+            font-size: 14px;
+            color: #1a2340;
+            outline: none;
+            transition: border-color 0.2s;
+            box-sizing: border-box;
+            background: #fff;
+        }
+
+        .profile-input:focus {
+            border-color: #1a56db;
+        }
+
+        .profile-input:disabled {
+            background: #f5f7fb;
+            color: #999;
+        }
+
+        .profile-input-eye {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .profile-input-eye .profile-input {
+            padding-right: 42px;
+        }
+
+        .eye-btn {
+            position: absolute;
+            right: 10px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 16px;
+            opacity: 0.5;
+            padding: 0;
+        }
+
+        .eye-btn:hover {
+            opacity: 1;
+        }
+
+        .profile-save-btn {
+            width: 100%;
+            padding: 11px;
+            background: linear-gradient(135deg, #1a56db, #4f8ef7);
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 4px;
+            transition: opacity 0.2s;
+        }
+
+        .profile-save-btn:hover {
+            opacity: 0.9;
+        }
+
+        .profile-msg {
+            font-size: 13px;
+            margin-bottom: 10px;
+            min-height: 18px;
+            border-radius: 6px;
+            padding: 0 4px;
+        }
+
+        .profile-msg.success {
+            color: #16a34a;
+        }
+
+        .profile-msg.error {
+            color: #dc2626;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeSidebar()"></div>
+
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-top">
+            <a href="dashboard.html" class="back-projects-link">&larr; ALL PROJECTS</a>
+            <div class="sidebar-brand" id="sidebar-project-title">Project Manager</div>
+            <ul class="nav-list">
+                <li class="nav-item">
+                    <a href="project-dashboard.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                        </svg>
+                        Dashboard
+                    </a>
+                </li>
+                <li class="nav-item active">
+                    <a href="project-details.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        Project Details
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="tasks.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                        </svg>
+                        Tasks
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="milestones.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9" />
+                        </svg>
+                        Milestones
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="timeline.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                        Timeline
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="add-diary-entry.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                        </svg>
+                        Diary Log
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="team-members.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                        </svg>
+                        Team Members
+                    </a>
+                </li>
+
+                <li class="nav-item">
+                    <a href="issues.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                        </svg>
+                        Issues
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="weekly-reports.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                        Weekly Reports
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="Project-report.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        Project Report
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="audit-log.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+                        </svg>
+                        Audit Log
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+        <!-- Sidebar Bottom: User Profile -->
+        <div class="sidebar-bottom">
+            <a href="profile.html" class="sidebar-profile-btn" id="sidebar-profile-btn" title="My Profile"
+                style="text-decoration:none;">
+                <div class="sidebar-avatar" id="avatar-circle">U</div>
+                <div class="sidebar-user-info">
+                    <span class="sidebar-user-name" id="user-name-display">User</span>
+                    <span class="sidebar-user-sub">View Profile</span>
+                </div>
+                <svg class="sidebar-profile-arrow" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                </svg>
+            </a>
+        </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+        <h1 class="page-title">Project Details</h1>
+
+        <form class="form-card" id="project-details-form" onsubmit="saveProjectDetails(event)">
+            <!-- Project Name -->
+            <div class="form-group">
+                <label for="project-name">Project Name *</label>
+                <input type="text" id="project-name" placeholder="e.g. Website Redesign" required>
+            </div>
+
+            <!-- Description -->
+            <div class="form-group">
+                <label for="project-description">Description</label>
+                <textarea id="project-description" placeholder="Project description..."></textarea>
+            </div>
+
+            <!-- Objective -->
+            <div class="form-group">
+                <label for="project-objective">Objective</label>
+                <textarea id="project-objective" placeholder="Project objective..."></textarea>
+            </div>
+
+            <!-- Project Manager / Supervisor -->
+            <div class="form-group">
+                <label for="project-manager">Project Manager</label>
+                <select id="project-manager">
+                    <option value="">No manager selected</option>
+                </select>
+            </div>
+
+            <!-- Start Date & Deadline Row -->
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="project-start">Start Date</label>
+                    <input type="date" id="project-start">
+                </div>
+                <div class="form-group">
+                    <label for="project-deadline">Deadline</label>
+                    <input type="date" id="project-deadline">
+                </div>
+            </div>
+
+            <!-- Duration -->
+            <div class="form-group">
+                <label for="project-duration">Project Duration (months)</label>
+                <input type="number" id="project-duration" min="1" max="120" placeholder="e.g. 12">
+            </div>
+
+            <!-- Company & Department Row -->
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="project-company">Company / Ministry *</label>
+                    <input type="text" id="project-company" placeholder="e.g. Ministry of Finance">
+                </div>
+                <div class="form-group">
+                    <label for="project-department">Department</label>
+                    <input type="text" id="project-department" placeholder="e.g. IT Division">
+                </div>
+            </div>
+
+            <!-- Contract Row -->
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="project-contract-ref">Contract Reference Number</label>
+                    <input type="text" id="project-contract-ref" placeholder="e.g. MOF/2026/IT/001">
+                </div>
+                <div class="form-group">
+                    <label for="project-contract-date">Contract Signed On</label>
+                    <input type="date" id="project-contract-date">
+                </div>
+            </div>
+
+            <!-- Status Dropdown -->
+            <div class="form-group">
+                <label for="project-status">Status</label>
+                <select id="project-status">
+                    <option value="In Progress">In Progress</option>
+                    <option value="Planning">Planning</option>
+                    <option value="Completed">Completed</option>
+                    <option value="On Hold">On Hold</option>
+                    <option value="Cancelled">Cancelled</option>
+                </select>
+            </div>
+
+            <!-- Overall Progress Slider -->
+            <div class="progress-section">
+                <div class="progress-label-wrap">
+                    <span class="progress-title" id="progress-text-display">Overall Progress: 45%</span>
+                </div>
+                <input type="range" id="project-progress" class="progress-slider" min="0" max="100" value="45"
+                    oninput="updateProgressDisplay(this.value)">
+            </div>
+
+            <!-- Save Changes Button -->
+            <button type="submit" class="btn-save">Save Changes</button>
+        </form>
+    </main>
+
+    <script>
+        // Update slider live display
+        function updateProgressDisplay(val) {
+            document.getElementById('progress-text-display').textContent = `Overall Progress: ${val}%`;
+            updateSliderBackground(val);
+        }
+
+        function updateSliderBackground(val) {
+            const slider = document.getElementById('project-progress');
+            slider.style.background = `linear-gradient(to right, #0b5d73 0%, #0b5d73 ${val}%, #e2e8f0 ${val}%, #e2e8f0 100%)`;
+        }
+
+        async function getProjectContext(projectOverride) {
+            if (window.authReady) {
+                try { await window.authReady; } catch (e) { throw new Error('User not authenticated'); }
+            }
+            const db = window.db;
+            if (!db) throw new Error('Supabase is not configured. Project details cannot be synchronized.');
+            const { data, error } = await db.auth.getUser();
+            if (error) throw error;
+            const project = projectOverride || JSON.parse(localStorage.getItem('active_project') || 'null');
+            const projectId = Number(project && (project.project_id || project.id));
+            if (!data.user || !Number.isSafeInteger(projectId) || projectId < 1) {
+                throw new Error('Select a project connected to Supabase before continuing.');
+            }
+            return { db, userId: data.user.id, projectId };
+        }
+
+        function applyProjectDetails(project) {
+            document.getElementById('project-name').value = project.project_name || project.title || '';
+            document.getElementById('project-description').value = project.description || '';
+            document.getElementById('project-objective').value = project.objective || '';
+            document.getElementById('project-manager').value = project.project_manager_auth_id || '';
+            document.getElementById('project-status').value = ({
+                PLANNING: 'Planning',
+                ONGOING: 'In Progress',
+                ON_HOLD: 'On Hold',
+                COMPLETED: 'Completed',
+                CANCELLED: 'Cancelled'
+            })[project.status] || project.status || 'In Progress';
+            if (project.start_date || project.startDate) {
+                const start = project.start_date || project.startDate;
+                document.getElementById('project-start').value = start.includes('/') ? convertDateFormat(start) : start;
+            }
+            if (project.end_date || project.dueDate) {
+                const due = project.end_date || project.dueDate;
+                document.getElementById('project-deadline').value = due.includes('/') ? convertDateFormat(due) : due;
+            }
+            document.getElementById('project-duration').value = project.duration_months || '';
+            document.getElementById('project-company').value = project.company || '';
+            document.getElementById('project-department').value = project.department || '';
+            document.getElementById('project-contract-ref').value = project.contract_reference || '';
+            document.getElementById('project-contract-date').value = project.contract_signed_date || '';
+            const currentProgress = project.progress !== undefined ? project.progress : 0;
+            document.getElementById('project-progress').value = currentProgress;
+            updateProgressDisplay(currentProgress);
+        }
+
+        // Initialize and load project data
+        document.addEventListener('DOMContentLoaded', async () => {
+            if (window.authReady) {
+                try { await window.authReady; } catch (e) { return; }
+            }
+            // Sync project title in sidebar from localStorage
+            (function () {
+                try {
+                    const ap = localStorage.getItem('active_project');
+                    if (ap) {
+                        const proj = JSON.parse(ap);
+                        const brandEl = document.getElementById('sidebar-project-title');
+                        if (brandEl && proj.title) brandEl.textContent = proj.title;
+                    }
+                } catch (e) { }
+            })();
+            const activeData = localStorage.getItem('active_project');
+            let project = null;
+
+            if (activeData) {
+                try { project = JSON.parse(activeData); } catch (e) { }
+            }
+
+            // No active project — redirect to project picker
+            if (!project) {
+                window.location.href = 'dashboard.html';
+                return;
+            }
+
+            try {
+                const context = await getProjectContext(project);
+                const { data, error } = await context.db.from('projects').select('*')
+                    .eq('project_id', context.projectId).single();
+                if (error) throw error;
+                project = { ...project, ...data, title: data.project_name, dueDate: data.end_date || '', id: data.project_id, project_id: data.project_id };
+                localStorage.setItem('active_project', JSON.stringify(project));
+                const { data: members, error: membersError } = await context.db.from('team_members')
+                    .select('user_id, name, email')
+                    .eq('project_id', context.projectId)
+                    .order('name', { ascending: true });
+                if (membersError) throw membersError;
+                const managerSelect = document.getElementById('project-manager');
+                managerSelect.innerHTML = '<option value="">No manager selected</option>';
+                (members || []).filter(member => member.user_id).forEach(member => {
+                    const option = document.createElement('option');
+                    option.value = member.user_id;
+                    option.textContent = member.name || member.email || member.user_id;
+                    managerSelect.appendChild(option);
+                });
+                if (data.owner_user_id &&
+                    ![...managerSelect.options].some(option => option.value === data.owner_user_id)) {
+                    const ownerOption = document.createElement('option');
+                    ownerOption.value = data.owner_user_id;
+                    ownerOption.textContent = 'Project owner';
+                    managerSelect.appendChild(ownerOption);
+                }
+                if (project.project_manager_auth_id &&
+                    ![...managerSelect.options].some(option => option.value === project.project_manager_auth_id)) {
+                    const currentManager = document.createElement('option');
+                    currentManager.value = project.project_manager_auth_id;
+                    currentManager.textContent = 'Current manager';
+                    managerSelect.appendChild(currentManager);
+                }
+                applyProjectDetails(project);
+            } catch (err) {
+                console.error('Load project details error:', err);
+                alert('Project details could not be loaded from Supabase: ' + (err.message || err));
+                window.location.href = 'dashboard.html';
+                return;
+            }
+            if (typeof window.revealPage === 'function') window.revealPage();
+        });
+
+        // Helper to parse dates into YYYY-MM-DD
+        function convertDateFormat(dateStr) {
+            try {
+                const parts = dateStr.split('/');
+                if (parts.length === 3) {
+                    return `${parts[2]}-${parts[0].padStart(2, '0')}-${parts[1].padStart(2, '0')}`;
+                }
+            } catch (e) { }
+            return dateStr;
+        }
+
+        // Save updated project details
+        async function saveProjectDetails(event) {
+            event.preventDefault();
+
+            let orig = {};
+            try {
+                orig = JSON.parse(localStorage.getItem('active_project') || '{}');
+            } catch (e) { }
+
+            const updatedProject = {
+                ...orig,
+                title: document.getElementById('project-name').value.trim(),
+                description: document.getElementById('project-description').value.trim(),
+                objective: document.getElementById('project-objective').value.trim(),
+                project_manager_auth_id: document.getElementById('project-manager').value || null,
+                startDate: document.getElementById('project-start').value,
+                dueDate: document.getElementById('project-deadline').value,
+                status: document.getElementById('project-status').value,
+                progress: parseInt(document.getElementById('project-progress').value, 10)
+            };
+
+            try {
+                const context = await getProjectContext(orig);
+                const { data, error } = await context.db.from('projects').update({
+                    project_name: updatedProject.title,
+                    description: updatedProject.description,
+                    objective: updatedProject.objective,
+                    start_date: updatedProject.startDate || null,
+                    end_date: updatedProject.dueDate || null,
+                    duration_months: parseInt(document.getElementById('project-duration').value, 10) || null,
+                    company: document.getElementById('project-company').value.trim() || null,
+                    department: document.getElementById('project-department').value.trim() || null,
+                    contract_reference: document.getElementById('project-contract-ref').value.trim() || null,
+                    contract_signed_date: document.getElementById('project-contract-date').value || null,
+                    project_manager_auth_id: updatedProject.project_manager_auth_id,
+                    status: ({
+                        'In Progress': 'ONGOING',
+                        Planning: 'PLANNING',
+                        Completed: 'COMPLETED',
+                        'On Hold': 'ON_HOLD',
+                        Cancelled: 'CANCELLED'
+                    })[updatedProject.status] || 'PLANNING',
+                    progress: updatedProject.progress
+                }).eq('project_id', context.projectId).select().single();
+                if (error) throw error;
+                const savedProject = { ...updatedProject, ...data, title: data.project_name, dueDate: data.end_date || '', id: data.project_id, project_id: data.project_id };
+                localStorage.setItem('active_project', JSON.stringify(savedProject));
+                alert('Project details saved to Supabase.');
+                window.location.href = 'project-dashboard.html';
+            } catch (err) {
+                console.error('Save project details error:', err);
+                alert('Project details were not saved to Supabase: ' + (err.message || err));
+            }
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const edgeBtn = document.getElementById('sidebarEdgeToggle');
+            const backdrop = document.getElementById('sidebarBackdrop');
+            const isClosed = sidebar.classList.toggle('closed');
+            if (edgeBtn) {
+                edgeBtn.classList.toggle('closed', isClosed);
+                edgeBtn.setAttribute('title', isClosed ? 'Open Sidebar' : 'Collapse Sidebar');
+            }
+            if (backdrop) {
+                backdrop.classList.toggle('active', !isClosed && window.innerWidth <= 768);
+            }
+            localStorage.setItem('sidebar_closed', isClosed);
+        }
+
+        function closeSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const edgeBtn = document.getElementById('sidebarEdgeToggle');
+            const backdrop = document.getElementById('sidebarBackdrop');
+            if (sidebar) sidebar.classList.add('closed');
+            if (edgeBtn) {
+                edgeBtn.classList.add('closed');
+                edgeBtn.setAttribute('title', 'Open Sidebar');
+            }
+            if (backdrop) backdrop.classList.remove('active');
+            localStorage.setItem('sidebar_closed', 'true');
+        }
+
+        function openSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const edgeBtn = document.getElementById('sidebarEdgeToggle');
+            const backdrop = document.getElementById('sidebarBackdrop');
+            if (sidebar) sidebar.classList.remove('closed');
+            if (edgeBtn) {
+                edgeBtn.classList.remove('closed');
+                edgeBtn.setAttribute('title', 'Collapse Sidebar');
+            }
+            if (backdrop && window.innerWidth <= 768) backdrop.classList.add('active');
+            localStorage.setItem('sidebar_closed', 'false');
+        }
+
+        (function initSidebar() {
+            const isClosed = localStorage.getItem('sidebar_closed') === 'true';
+            if (isClosed && window.innerWidth > 768) {
+                closeSidebar();
+            }
+        })();
+    </script>
+    <script>
+        // Load profile pic into sidebar on page load
+        document.addEventListener('DOMContentLoaded', async function () {
+            try {
+                if (window.authReady) {
+                    try { await window.authReady; } catch (e) { return; }
+                }
+                var db = window.db;
+                if (!db) return;
+                var res = await db.auth.getUser();
+                var user = res.data && res.data.user;
+                if (!user) return;
+                var name = window.getUserDisplayName
+                    ? window.getUserDisplayName(user)
+                    : (user.user_metadata && (user.user_metadata.display_name || user.user_metadata.full_name)) || (user.email ? user.email.split('@')[0] : 'User');
+                var nameEl = document.getElementById('user-name-display');
+                if (nameEl) nameEl.textContent = name;
+
+                var avatarEl = document.getElementById('avatar-circle');
+                var savedPic = localStorage.getItem('profile_pic_' + user.id);
+                var cloudPic = user.user_metadata && (user.user_metadata.avatar_url || user.user_metadata.picture);
+                var photo = savedPic || cloudPic;
+
+                if (photo && avatarEl) {
+                    var img = document.createElement('img');
+                    img.src = photo;
+                    img.alt = 'Profile';
+                    img.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:50%;';
+                    avatarEl.textContent = '';
+                    avatarEl.appendChild(img);
+                    if (!savedPic && cloudPic) {
+                        try { localStorage.setItem('profile_pic_' + user.id, cloudPic); } catch (e) { }
+                    }
+                } else if (avatarEl && !avatarEl.querySelector('img')) {
+                    avatarEl.textContent = name.charAt(0).toUpperCase();
+                }
+            } catch (e) { }
+        });
+    </script>
+
+</body>
+
+</html>

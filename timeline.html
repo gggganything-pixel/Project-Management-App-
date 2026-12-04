@@ -1,0 +1,3148 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project Timeline - Project Management</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
+
+    <script src="supabase.js"></script>
+    <script src="/api/public-config"></script>
+    <script src="config.js"></script>
+    <script src="auth-guard.js"></script>
+    <style>
+        :root {
+            --sidebar-bg: #0c2d48;
+            --sidebar-hover: #145da0;
+            --sidebar-active: #0e86d4;
+            --sidebar-text: #b1d4e0;
+            --sidebar-text-active: #ffffff;
+            --bg: #f8fafc;
+            --surface: #ffffff;
+            --border: #e2e8f0;
+            --border-light: #f1f5f9;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --primary: #0b5d73;
+            --primary-hover: #084758;
+            --radius-lg: 14px;
+            --radius-md: 10px;
+            --radius-sm: 6px;
+            --color-pending: #f59e0b;
+            --color-inprogress: #0284c7;
+            --color-completed: #10b981;
+            --color-onhold: #64748b;
+            --color-milestone: #a855f7;
+            --color-today: #ef4444;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        aside.sidebar {
+            width: 260px;
+            background-color: var(--sidebar-bg);
+            color: var(--sidebar-text);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            flex-shrink: 0;
+            min-height: 100vh;
+            border-right: 1px solid rgba(255, 255, 255, 0.06);
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            overflow-y: auto;
+            transition: margin-left 0.25s ease, transform 0.25s ease;
+        }
+
+        aside.sidebar.closed {
+            margin-left: -260px;
+        }
+
+        .sidebar-edge-toggle {
+            position: fixed;
+            top: 22px;
+            left: 246px;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background-color: var(--sidebar-bg);
+            border: 1.5px solid rgba(255, 255, 255, 0.2);
+            color: var(--sidebar-text);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 60;
+            transition: left 0.25s ease, background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+        }
+
+        .sidebar-edge-toggle:hover {
+            background-color: var(--primary);
+            color: #ffffff;
+            border-color: var(--primary);
+        }
+
+        .sidebar-edge-toggle svg {
+            transition: transform 0.25s ease;
+        }
+
+        .sidebar-edge-toggle.closed {
+            left: 12px;
+            background-color: #1e293b;
+            color: #ffffff;
+        }
+
+        .sidebar-edge-toggle.closed svg {
+            transform: rotate(180deg);
+        }
+
+        .sidebar-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background-color: rgba(15, 23, 42, 0.45);
+            backdrop-filter: blur(2px);
+            z-index: 45;
+        }
+
+        .sidebar-backdrop.active {
+            display: block;
+        }
+
+        .sidebar-top {
+            padding: 24px 20px;
+        }
+
+        .back-projects-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: #64748b;
+            text-decoration: none;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            margin-bottom: 18px;
+            transition: color 0.15s ease;
+        }
+
+        .back-projects-link:hover {
+            color: #cbd5e1;
+        }
+
+        .sidebar-brand {
+            color: #fff;
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 28px;
+        }
+
+        .nav-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .nav-item a {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 14px;
+            color: var(--sidebar-text);
+            text-decoration: none;
+            font-size: 13.5px;
+            font-weight: 500;
+            border-radius: var(--radius-md);
+            transition: all 0.15s ease;
+        }
+
+        .nav-item a svg {
+            width: 18px;
+            height: 18px;
+            flex-shrink: 0;
+        }
+
+        .nav-item a:hover {
+            color: #fff;
+            background-color: var(--sidebar-hover);
+        }
+
+        .nav-item.active a {
+            color: var(--sidebar-text-active);
+            background-color: var(--sidebar-active);
+            font-weight: 600;
+        }
+
+        .sidebar-bottom {
+            padding: 18px 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.07);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            width: 100%;
+        }
+
+        .avatar {
+            width: 34px;
+            height: 34px;
+            background-color: #334155;
+            color: #fff;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 13px;
+        }
+
+        .user-name {
+            color: #f1f5f9;
+            font-size: 13px;
+            font-weight: 600;
+            flex: 1;
+        }
+
+        .btn-sidebar-logout {
+            background: transparent;
+            border: none;
+            color: #64748b;
+            cursor: pointer;
+            padding: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 6px;
+            transition: all 0.15s ease;
+        }
+
+        .btn-sidebar-logout:hover {
+            color: #ef4444;
+            background-color: rgba(239, 68, 68, 0.1);
+        }
+
+        .main-content {
+            flex: 1;
+            padding: 32px 48px 60px;
+            min-width: 0;
+            overflow-x: hidden;
+        }
+
+        .page-header {
+            margin-bottom: 24px;
+        }
+
+        .timeline-status:not([hidden]) {
+            margin: -10px 0 16px;
+            padding: 12px 14px;
+            color: #b42318;
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            border-radius: 8px;
+            font-size: 13px;
+        }
+
+        .page-title {
+            font-size: 24px;
+            font-weight: 800;
+            color: var(--text-main);
+            letter-spacing: -0.01em;
+        }
+
+
+        .timeline-card {
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+            overflow: hidden;
+            display: flex;
+            position: relative;
+        }
+
+
+        .timeline-items-sidebar {
+            width: 220px;
+            flex-shrink: 0;
+            border-right: 1px solid var(--border);
+            background: #ffffff;
+            z-index: 10;
+        }
+
+        .items-header {
+            height: 48px;
+            padding: 0 16px;
+            display: flex;
+            align-items: center;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--text-muted);
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            border-bottom: 1px solid var(--border);
+            background: #ffffff;
+        }
+
+        .item-row-title {
+            height: 52px;
+            padding: 0 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-main);
+            border-bottom: 1px solid var(--border-light);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .item-indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .item-indicator.milestone {
+            width: 9px;
+            height: 9px;
+            border-radius: 1px;
+            transform: rotate(45deg);
+            background-color: var(--color-milestone);
+        }
+
+
+        .timeline-grid-wrap {
+            flex: 1;
+            overflow-x: auto;
+            position: relative;
+            background: #ffffff;
+        }
+
+        .timeline-grid {
+            position: relative;
+            min-width: 900px;
+        }
+
+
+        .grid-header {
+            display: flex;
+            flex-direction: column;
+            border-bottom: 1px solid var(--border);
+            background: #fafafa;
+        }
+
+        .grid-header-months {
+            display: flex;
+            height: 26px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .grid-month-label {
+            padding: 4px 10px;
+            font-size: 10.5px;
+            font-weight: 700;
+            color: var(--primary);
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            border-right: 2px solid var(--border);
+            white-space: nowrap;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            background: #f1f7fa;
+        }
+
+
+        .grid-header-weeks {
+            display: flex;
+            height: 28px;
+        }
+
+        .grid-col-header {
+            flex: 1;
+            min-width: 130px;
+            padding: 4px 10px;
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-muted);
+            border-right: 1px solid var(--border-light);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .grid-col-header .week-num {
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .grid-col-header .week-dates {
+            font-size: 9.5px;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .grid-col-header.is-current-week {
+            background: rgba(11, 93, 115, 0.05);
+        }
+
+        .grid-col-header.is-current-week .week-num {
+            color: var(--primary);
+        }
+
+
+        .grid-rows {
+            position: relative;
+        }
+
+        .grid-row {
+            height: 52px;
+            border-bottom: 1px solid var(--border-light);
+            position: relative;
+            display: flex;
+        }
+
+        .grid-cell {
+            flex: 1;
+            min-width: 130px;
+            border-right: 1px solid var(--border-light);
+            height: 100%;
+        }
+
+        .grid-cell.is-current-week {
+            background: rgba(11, 93, 115, 0.03);
+        }
+
+
+        .task-bar {
+            position: absolute;
+            top: 10px;
+            height: 32px;
+            border-radius: 6px;
+            padding: 0 12px;
+            display: flex;
+            align-items: center;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: #1e293b;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+            transition: transform 0.15s, box-shadow 0.15s;
+            z-index: 5;
+            cursor: pointer;
+        }
+
+        .task-bar:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+        }
+
+        .task-bar.pending {
+            background-color: #fef3c7;
+            color: #92400e;
+            border: 1px solid #fde68a;
+        }
+
+        .task-bar.in-progress {
+            background-color: #e0f2fe;
+            color: #0369a1;
+            border: 1px solid #bae6fd;
+        }
+
+        .task-bar.completed {
+            background-color: #dcfce7;
+            color: #15803d;
+            border: 1px solid #bbf7d0;
+        }
+
+        .task-bar.on-hold {
+            background-color: #64748b;
+            color: #ffffff;
+            border: 1px solid #475569;
+        }
+
+
+        .milestone-bar {
+            position: absolute;
+            top: 17px;
+            width: 22px;
+            height: 18px;
+            background-color: var(--color-milestone);
+            border: 1px solid #9333ea;
+            border-radius: 4px;
+            z-index: 6;
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(168, 85, 247, 0.3);
+            transition: transform 0.15s, box-shadow 0.15s;
+        }
+
+        .milestone-bar.pending {
+            background-color: #f59e0b;
+            border-color: #d97706;
+        }
+
+        .milestone-bar.completed {
+            background-color: #10b981;
+            border-color: #059669;
+        }
+
+        .milestone-bar.on-hold {
+            background-color: #64748b;
+            border-color: #475569;
+        }
+
+        .milestone-bar.in-progress {
+            background-color: #0284c7;
+            border-color: #0369a1;
+        }
+
+        .milestone-bar:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 9px rgba(168, 85, 247, 0.4);
+        }
+
+
+        .today-line {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background-color: var(--color-today);
+            z-index: 8;
+            pointer-events: none;
+        }
+
+        .timeline-scroll-controls {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 14px;
+            background: #ffffff;
+            border-top: 1px solid var(--border-light);
+        }
+
+        .scroll-arrow-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            padding: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 4px;
+            transition: all 0.15s;
+        }
+
+        .scroll-arrow-btn:hover {
+            background: #f1f5f9;
+            color: var(--text-main);
+        }
+
+        .scroll-track {
+            flex: 1;
+            margin: 0 16px;
+            height: 7px;
+            background: #e2e8f0;
+            border-radius: 999px;
+            position: relative;
+            cursor: pointer;
+        }
+
+        .scroll-thumb {
+            position: absolute;
+            top: 0;
+            left: 0;
+            height: 100%;
+            width: 120px;
+            background: #94a3b8;
+            border-radius: 999px;
+            transition: background 0.15s;
+        }
+
+        .scroll-thumb:hover {
+            background: #64748b;
+        }
+
+
+        .timeline-legend {
+            margin-top: 18px;
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 20px;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .legend-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+        }
+
+        .legend-diamond {
+            width: 9px;
+            height: 9px;
+            transform: rotate(45deg);
+            background-color: var(--color-milestone);
+        }
+
+        .legend-line {
+            width: 2px;
+            height: 12px;
+            background-color: var(--color-today);
+            border-radius: 1px;
+        }
+
+        /* ==========================================================================
+           Payments Timeline Section Styles (Matching Mockup)
+           ========================================================================== */
+        .payments-section {
+            margin-top: 40px;
+        }
+
+        .payments-card {
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+            padding: 24px 28px;
+            display: flex;
+            flex-direction: column;
+            gap: 22px;
+        }
+
+        .payments-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .payments-title {
+            font-size: 22px;
+            font-weight: 800;
+            color: var(--text-main);
+            letter-spacing: -0.01em;
+        }
+
+        .payments-header-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .payments-nav-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .payment-range-pill {
+            display: inline-flex;
+            align-items: center;
+            background: #525c69;
+            color: #ffffff;
+            border-radius: 8px;
+            padding: 8px 14px;
+            font-size: 12.5px;
+            font-weight: 700;
+            letter-spacing: 0.01em;
+            white-space: nowrap;
+        }
+
+        .btn-nav-prev {
+            background: #9aa6b2;
+        }
+
+        .btn-nav-next {
+            background: #3f4a56;
+        }
+
+        .btn-nav-arrow {
+            width: 32px;
+            height: 32px;
+            border-radius: 6px;
+            background: #64748b;
+            color: #ffffff;
+            border: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+
+        .btn-nav-arrow:hover {
+            background: #475569;
+        }
+
+        .btn-add-payment {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #525c69;
+            color: #ffffff;
+            border: none;
+            border-radius: 6px;
+            padding: 8px 16px;
+            font-size: 13.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+
+        .btn-add-payment:hover {
+            background: #3f4752;
+        }
+
+        .btn-edit-payment {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #ffffff;
+            color: #334155;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            padding: 8px 16px;
+            font-size: 13.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .btn-edit-payment:hover {
+            background: #f1f5f9;
+            border-color: #94a3b8;
+            color: #0f172a;
+        }
+
+        /* Metric stat cards */
+        .payment-metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+        }
+
+        .metric-card {
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 16px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+        }
+
+        .metric-label {
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        .metric-value {
+            font-size: 22px;
+            font-weight: 800;
+            color: var(--text-main);
+            letter-spacing: -0.02em;
+        }
+
+        .metric-card.overdue-card {
+            background: #475569;
+            border-color: #334155;
+            color: #ffffff;
+        }
+
+        .metric-card.overdue-card .metric-label {
+            color: #cbd5e1;
+        }
+
+        .metric-card.overdue-card .metric-value {
+            color: #ffffff;
+        }
+
+        /* Payments Gantt Chart */
+        .payment-gantt-container {
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow: hidden;
+            background: #ffffff;
+        }
+
+        .payment-gantt-wrapper {
+            overflow-x: auto;
+            width: 100%;
+        }
+
+        .payment-gantt-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12.5px;
+            table-layout: fixed;
+            min-width: 1560px;
+        }
+
+        .payment-gantt-table th {
+            background: #64748b;
+            color: #ffffff;
+            padding: 8px 12px;
+            font-weight: 700;
+            border-right: 1px solid rgba(255, 255, 255, 0.15);
+            text-align: center;
+            vertical-align: middle;
+        }
+
+        .payment-gantt-table th:first-child {
+            width: 230px;
+            text-align: left;
+            padding: 8px 12px 8px 18px;
+            background: #525c69;
+            font-size: 13px;
+        }
+
+        /* Schedule info columns inside the payment timeline */
+        .g-h-label {
+            display: block;
+            font-size: 10px;
+            font-weight: 600;
+            opacity: 0.85;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        .gantt-month-name {
+            display: block;
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        .payment-gantt-table th.g-h-ref {
+            width: 100px;
+        }
+
+        .payment-gantt-table th.g-h-timeline {
+            width: 135px;
+        }
+
+        .payment-gantt-table th.g-h-pct {
+            width: 55px;
+        }
+
+        .payment-gantt-table th.g-h-amount {
+            width: 120px;
+        }
+
+        .payment-gantt-table th.g-h-cond {
+            width: 220px;
+            text-align: left;
+            padding: 8px 12px;
+        }
+
+        .payment-gantt-table th.g-h-actions {
+            width: 85px;
+            text-align: center;
+        }
+
+        .btn-table-edit {
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            color: #0b5d73;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1.2;
+            transition: all 0.15s ease;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+        }
+
+        .btn-table-edit:hover {
+            background: #0b5d73;
+            border-color: #0b5d73;
+            color: #ffffff;
+        }
+
+        .col-title:hover .title-edit-hint {
+            opacity: 1 !important;
+            color: #0b5d73;
+        }
+
+        .payment-gantt-table td.g-ref,
+        .payment-gantt-table td.g-time,
+        .payment-gantt-table td.g-pct {
+            font-size: 12px;
+            color: #475569;
+        }
+
+        .payment-gantt-table td.g-amt {
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .payment-gantt-table td.g-cond {
+            text-align: left;
+            font-size: 11.5px;
+            color: #1b3a5c;
+            line-height: 1.35;
+            padding: 6px 10px;
+        }
+
+        .g-desc-main {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .g-desc-sub {
+            font-size: 10.5px;
+            color: #64748b;
+            font-weight: 400;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-top: 1px;
+        }
+
+        .payment-gantt-table th .gantt-week-title {
+            font-size: 12px;
+            font-weight: 700;
+            display: block;
+        }
+
+        .payment-gantt-table th .gantt-week-dates {
+            font-size: 10.5px;
+            font-weight: 500;
+            opacity: 0.9;
+            display: block;
+            margin-top: 1px;
+        }
+
+        .payment-gantt-table td {
+            height: 48px;
+            border-bottom: 1px solid var(--border-light);
+            border-right: 1px solid var(--border-light);
+            vertical-align: middle;
+            text-align: center;
+            position: relative;
+            padding: 0 10px;
+        }
+
+        .payment-gantt-table td.col-title {
+            text-align: left;
+            padding-left: 18px;
+            font-weight: 600;
+            color: var(--text-main);
+            background: #ffffff;
+            border-right: 1px solid var(--border);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .payment-gantt-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .payment-marker {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            display: inline-block;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+            transition: transform 0.15s ease;
+            vertical-align: middle;
+            cursor: pointer;
+        }
+
+        .payment-marker:hover {
+            transform: scale(1.2);
+        }
+
+        .payment-marker.paid {
+            background-color: #525c69;
+            border: 2px solid #334155;
+        }
+
+        .payment-marker.overdue {
+            background-color: #ef4444;
+            border: 2px solid #dc2626;
+        }
+
+        .payment-marker.pending {
+            background-color: #f59e0b;
+            border: 2.5px solid #d97706;
+        }
+
+        .payment-range-bar {
+            position: absolute;
+            top: 50%;
+            height: 9px;
+            min-width: 4px;
+            padding: 0;
+            transform: translateY(-50%);
+            border: 0;
+            border-radius: 999px;
+            cursor: pointer;
+            z-index: 1;
+        }
+
+        .payment-range-bar.paid {
+            background: #525c69;
+        }
+
+        .payment-range-bar.pending {
+            background: #f59e0b;
+        }
+
+        .payment-range-bar.overdue {
+            background: #ef4444;
+        }
+
+        .payment-range-bar:hover {
+            filter: brightness(0.9);
+        }
+
+        .payment-legend {
+            padding: 10px 18px;
+            background: #fcfcfd;
+            border-top: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        .legend-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .chip-circle {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .chip-circle.paid {
+            background: #525c69;
+        }
+
+        .chip-circle.pending {
+            border: 2px solid #d97706;
+            background: #f59e0b;
+        }
+
+        .chip-circle.overdue {
+            background: #ef4444;
+        }
+
+        .chip-line.today {
+            width: 2px;
+            height: 12px;
+            background: #ef4444;
+            display: inline-block;
+        }
+
+        /* Payments Gantt Chart */
+        .payment-actions {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 10px;
+            font-size: 12.5px;
+        }
+
+        .payment-action-link {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-weight: 500;
+            padding: 2px 4px;
+            text-decoration: none;
+            transition: color 0.15s;
+        }
+
+        .payment-action-link:hover {
+            color: var(--primary);
+            text-decoration: underline;
+        }
+
+        .payment-action-link.delete:hover {
+            color: #ef4444;
+        }
+
+        .btn-mark-paid {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            background: #f0fdf4;
+            color: #16a34a;
+            border: 1px solid #bbf7d0;
+            cursor: pointer;
+            transition: all 0.15s;
+            margin-left: 8px;
+        }
+
+        .btn-mark-paid:hover {
+            background: #dcfce7;
+            color: #15803d;
+        }
+
+        /* Feature explanation list (matching Image 1) */
+        .payment-feature-notes {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            margin-top: 10px;
+            padding: 4px 6px;
+        }
+
+        .feature-note-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+        }
+
+        .feature-icon {
+            color: #64748b;
+            flex-shrink: 0;
+            margin-top: 1px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 22px;
+            height: 22px;
+        }
+
+        .feature-content {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .feature-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .feature-desc {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        /* Payment inline add/edit form */
+        .payment-inline-card {
+            background: #f6f7f9;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 18px 20px;
+            margin-bottom: 18px;
+        }
+
+        .payment-inline-title {
+            font-size: 16px;
+            font-weight: 800;
+            color: #0f172a;
+            margin: 0 0 14px;
+        }
+
+        .payment-inline-grid {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 12px;
+        }
+
+        .payment-inline-grid2 {
+            display: flex;
+            gap: 12px;
+        }
+
+        @media (max-width: 1100px) {
+            .payment-inline-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+
+        @media (max-width: 700px) {
+
+            .payment-inline-grid,
+            .payment-inline-grid2 {
+                display: block;
+            }
+
+            .payment-inline-grid2 .form-group {
+                margin-top: 12px;
+            }
+        }
+
+        .form-group {
+            margin-bottom: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .form-label {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-muted);
+            letter-spacing: 0.02em;
+        }
+
+        .form-input,
+        .form-select {
+            width: 100%;
+            padding: 9px 12px;
+            font-size: 13.5px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: #ffffff;
+            color: var(--text-main);
+            font-family: inherit;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+
+        .form-input:focus,
+        .form-select:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(11, 93, 115, 0.15);
+        }
+
+        .btn-cancel {
+            background: #f1f5f9;
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+
+        .btn-cancel:hover {
+            background: #e2e8f0;
+            color: var(--text-main);
+        }
+
+        .btn-save {
+            background: #525c69;
+            border: none;
+            color: #ffffff;
+            padding: 8px 18px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+
+        .btn-save:hover {
+            background: #3f4752;
+        }
+
+        @media (max-width: 900px) {
+            .payment-metrics-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 560px) {
+            .payment-metrics-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* ===== SIDEBAR PROFILE BUTTON ===== */
+        .sidebar-bottom {
+            padding: 12px 14px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            margin-top: auto;
+        }
+
+        .sidebar-profile-btn {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 10px 12px;
+            cursor: pointer;
+            color: #fff;
+            text-decoration: none;
+            transition: all 0.2s;
+            text-align: left;
+        }
+
+        .sidebar-profile-btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(255, 255, 255, 0.2);
+            color: #fff;
+        }
+
+        .sidebar-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: #4f8ef7;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 15px;
+            color: #fff;
+            flex-shrink: 0;
+            overflow: hidden;
+        }
+
+        .sidebar-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 50%;
+        }
+
+        .sidebar-user-info {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .sidebar-user-name {
+            font-size: 13px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: #fff;
+        }
+
+        .sidebar-user-sub {
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.55);
+        }
+
+        .sidebar-profile-arrow {
+            width: 14px;
+            height: 14px;
+            opacity: 0.5;
+            flex-shrink: 0;
+            color: #fff;
+        }
+
+
+
+        /* ── Full-Size Modal Overlay for Add/Edit Payment ── */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background-color: rgba(15, 23, 42, 0.5);
+            backdrop-filter: blur(4px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            padding: 20px;
+        }
+
+        .modal-overlay.open {
+            display: flex;
+        }
+
+        .modal-card {
+            background: #ffffff;
+            border-radius: 14px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            width: 100%;
+            max-width: min(1000px, 94vw);
+            height: 92vh;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            animation: modalFadeIn 0.18s ease-out;
+            overflow: hidden;
+            padding: 0;
+        }
+
+        @keyframes modalFadeIn {
+            from {
+                opacity: 0;
+                transform: scale(0.96);
+            }
+
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px 32px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 0;
+            flex-shrink: 0;
+            background: #ffffff;
+        }
+
+        .modal-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--text-main);
+            margin: 0;
+        }
+
+        .btn-modal-close {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            padding: 4px;
+            font-size: 24px;
+            line-height: 1;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: color 0.15s;
+        }
+
+        .btn-modal-close:hover {
+            color: var(--text-main);
+        }
+
+        .modal-body-scroll {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            padding: 28px 32px;
+        }
+
+        .modal-body-scroll::-webkit-scrollbar {
+            width: 7px;
+        }
+
+        .modal-body-scroll::-webkit-scrollbar-track {
+            background: #f8fafc;
+        }
+
+        .modal-body-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+
+        .modal-footer {
+            flex-shrink: 0;
+            padding: 16px 32px;
+            border-top: 1px solid var(--border);
+            background: #f8fafc;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeSidebar()"></div>
+
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-top">
+            <a href="dashboard.html" class="back-projects-link">&larr; ALL PROJECTS</a>
+            <div class="sidebar-brand" id="sidebar-project-title">Project Manager</div>
+            <ul class="nav-list">
+                <li class="nav-item">
+                    <a href="project-dashboard.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                        </svg>
+                        Dashboard
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="project-details.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        Project Details
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="tasks.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                        </svg>
+                        Tasks
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="milestones.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9" />
+                        </svg>
+                        Milestones
+                    </a>
+                </li>
+                <li class="nav-item active">
+                    <a href="timeline.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                        Timeline
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="add-diary-entry.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                        </svg>
+                        Diary Log
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="team-members.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                        </svg>
+                        Team Members
+                    </a>
+                </li>
+
+                <li class="nav-item">
+                    <a href="issues.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                        </svg>
+                        Issues
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="weekly-reports.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                        Weekly Reports
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="Project-report.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        Project Report
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="audit-log.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+                        </svg>
+                        Audit Log
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+        <div class="sidebar-bottom">
+            <a href="profile.html" class="sidebar-profile-btn" id="sidebar-profile-btn" title="View Profile"
+                style="text-decoration:none;">
+                <div class="sidebar-avatar" id="avatar-circle">U</div>
+                <div class="sidebar-user-info">
+                    <span class="sidebar-user-name" id="user-name-display">User</span>
+                    <span class="sidebar-user-sub">View Profile</span>
+                </div>
+                <svg class="sidebar-profile-arrow" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                </svg>
+            </a>
+        </div>
+
+    </aside>
+    <button class="sidebar-edge-toggle" id="sidebarEdgeToggle" onclick="toggleSidebar()" title="Toggle Sidebar"
+        type="button" aria-label="Toggle Sidebar">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="15" height="15">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7" />
+        </svg>
+    </button>
+
+    <main class="main-content">
+        <div class="page-header">
+            <h1 class="page-title">Project Timeline</h1>
+        </div>
+        <p id="timeline-status" role="status" aria-live="polite" hidden></p>
+
+        <div class="timeline-card">
+
+            <div class="timeline-items-sidebar">
+                <div class="items-header">Item</div>
+                <div id="items-list-container">
+                </div>
+            </div>
+
+
+            <div class="timeline-grid-wrap" id="timelineScrollWrap">
+                <div class="timeline-grid" id="timelineGrid">
+
+                    <div class="grid-header" id="gridHeader">
+                        <div class="grid-header-months" id="gridHeaderMonths"></div>
+                        <div class="grid-header-weeks" id="gridHeaderWeeks"></div>
+                    </div>
+
+
+                    <div class="grid-rows" id="gridRows">
+
+                    </div>
+
+
+                    <div class="today-line" id="todayLine"></div>
+                </div>
+            </div>
+        </div>
+
+
+        <div class="timeline-scroll-controls">
+            <button class="scroll-arrow-btn" onclick="scrollTimeline(-150)" title="Scroll Left">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M15 19l-7-7 7-7v14z" />
+                </svg>
+            </button>
+            <div class="scroll-track" id="scrollTrack" onclick="handleTrackClick(event)">
+                <div class="scroll-thumb" id="scrollThumb"></div>
+            </div>
+            <button class="scroll-arrow-btn" onclick="scrollTimeline(150)" title="Scroll Right">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M9 5l7 7-7 7V5z" />
+                </svg>
+            </button>
+        </div>
+
+
+        <div class="timeline-legend">
+            <div class="legend-item">
+                <span class="legend-dot" style="background-color: var(--color-pending);"></span>
+                <span>Pending</span>
+            </div>
+            <div class="legend-item">
+                <span class="legend-dot" style="background-color: var(--color-inprogress);"></span>
+                <span>In Progress</span>
+            </div>
+            <div class="legend-item">
+                <span class="legend-dot" style="background-color: var(--color-completed);"></span>
+                <span>Completed</span>
+            </div>
+            <div class="legend-item">
+                <span class="legend-dot" style="background-color: var(--color-onhold);"></span>
+                <span>On Hold</span>
+            </div>
+            <div class="legend-item">
+                <span class="legend-diamond"></span>
+                <span>Milestone</span>
+            </div>
+            <div class="legend-item">
+                <span class="legend-line"></span>
+                <span>Today</span>
+            </div>
+        </div>
+
+        <!-- Payments Section (Matches user UI) -->
+        <section class="payments-section" id="payments-section">
+            <div class="payments-card">
+                <!-- Payments Header -->
+                <div class="payments-header">
+                    <h2 class="payments-title">Payments</h2>
+                    <div class="payments-header-actions">
+                        <button class="btn-add-payment" type="button" onclick="openAddPaymentModal()">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+                                <path d="M12 5v14"></path>
+                                <path d="M5 12h14"></path>
+                            </svg>
+                            Add Payment Timeline
+                        </button>
+                        <button class="btn-edit-payment" id="btnHeaderEditPayment" type="button"
+                            onclick="openEditPaymentFromHeader()" title="Edit an existing payment">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                            </svg>
+                            Edit payment
+                        </button>
+                        <a href="milestones.html#payment-milestone-section" class="btn-edit-payment"
+                            style="text-decoration:none; display:inline-flex; align-items:center; gap:6px;"
+                            title="View in Payment Milestone table on Milestones page">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M9 11l3 3L22 4"></path>
+                                <path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"></path>
+                            </svg>
+                            Milestone Table
+                        </a>
+                        <div class="payment-range-pill" id="paymentRangePill" title="Weeks currently shown">
+                            <span id="paymentRangeLabel"></span>
+                        </div>
+                        <div class="payments-nav-group">
+                            <button class="btn-nav-arrow btn-nav-prev" id="btnPrevWeeks"
+                                onclick="navigatePaymentWeeks(-1)" title="Previous weeks" type="button">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="15 18 9 12 15 6"></polyline>
+                                </svg>
+                            </button>
+                            <button class="btn-nav-arrow btn-nav-next" id="btnNextWeeks"
+                                onclick="navigatePaymentWeeks(1)" title="Next weeks" type="button">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="9 18 15 12 9 6"></polyline>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Metrics Summary Grid -->
+                <div class="payment-metrics-grid">
+                    <div class="metric-card">
+                        <div class="metric-label">Total cost</div>
+                        <div class="metric-value" id="metricTotalBilled">BND 0</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Received</div>
+                        <div class="metric-value" id="metricReceived">BND 0</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-label">Outstanding</div>
+                        <div class="metric-value" id="metricOutstanding">BND 0</div>
+                    </div>
+                    <div class="metric-card overdue-card">
+                        <div class="metric-label">Overdue</div>
+                        <div class="metric-value" id="metricOverdue">0 payments</div>
+                    </div>
+                </div>
+                <p id="payments-status" class="timeline-status" role="status" aria-live="polite" hidden></p>
+                <!-- Add / Edit Payment Modal (Maximized Full-Size Dialog) -->
+                <div class="modal-overlay" id="paymentModalOverlay" onclick="handlePaymentBackdropClick(event)">
+                    <div class="modal-card">
+                        <div class="modal-header">
+                            <h3 class="modal-title" id="paymentInlineTitle">Add Payment Timeline</h3>
+                            <button class="btn-modal-close" onclick="closePaymentModal()" type="button"
+                                aria-label="Close modal">&times;</button>
+                        </div>
+                        <form id="paymentForm" onsubmit="handlePaymentSubmit(event)"
+                            style="display:flex; flex-direction:column; flex:1; min-height:0; overflow:hidden;">
+                            <input type="hidden" id="paymentId" value="">
+                            <input type="hidden" id="paymentStatusSelect" value="Pending">
+                            <input type="hidden" id="paymentNotesInput" value="">
+
+                            <div class="modal-body-scroll">
+                                <div style="display:grid; grid-template-columns:1fr 1fr; gap:18px;">
+                                    <!-- Select payment dropdown (shown in Edit mode) -->
+                                    <div class="form-group" id="editPaymentSelectorGroup"
+                                        style="grid-column: 1 / -1; margin-bottom: 4px; display: none; background: #f8fafc; padding: 14px 18px; border-radius: 10px; border: 1px solid #cbd5e1;">
+                                        <label class="form-label" for="editPaymentSelector"
+                                            style="font-weight: 700; color: #0b5d73; font-size: 13.5px; margin-bottom: 6px;">Select
+                                            payment timeline to edit:</label>
+                                        <select class="form-select" id="editPaymentSelector"
+                                            onchange="openEditPaymentModal(this.value)"
+                                            style="font-weight: 600; font-size: 14px; background: #ffffff;">
+                                        </select>
+                                    </div>
+                                    <!-- Milestone description (full width) -->
+                                    <div class="form-group" style="grid-column: 1 / -1; margin-bottom: 0;">
+                                        <label class="form-label" for="paymentTitleInput">Milestone description
+                                            *</label>
+                                        <input class="form-input" type="text" id="paymentTitleInput"
+                                            placeholder="e.g. Installation payment" required>
+                                    </div>
+
+                                    <!-- Schedule ref., %, Amount (BND) (3 columns) -->
+                                    <div
+                                        style="grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 14px;">
+                                        <div class="form-group" style="margin-bottom: 0;">
+                                            <label class="form-label" for="paymentScheduleRefInput">Schedule
+                                                ref.</label>
+                                            <input class="form-input" type="text" id="paymentScheduleRefInput"
+                                                placeholder="e.g. Schedule H 1.1">
+                                        </div>
+                                        <div class="form-group" style="margin-bottom: 0;">
+                                            <label class="form-label" for="paymentPercentInput">%</label>
+                                            <input class="form-input" type="number" id="paymentPercentInput" step="0.1"
+                                                min="0" max="100" placeholder="e.g. 10">
+                                        </div>
+                                        <div class="form-group" style="margin-bottom: 0;">
+                                            <label class="form-label" for="paymentAmountInput">Amount (BND) *</label>
+                                            <input class="form-input" type="number" id="paymentAmountInput" step="0.01"
+                                                min="0" placeholder="0.00" required>
+                                        </div>
+                                    </div>
+
+                                    <!-- Due date, Paid date, Linked milestone (3 columns) -->
+                                    <div
+                                        style="grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 14px;">
+                                        <div class="form-group" style="margin-bottom: 0;">
+                                            <label class="form-label" for="paymentDueDateInput">Due date *</label>
+                                            <input class="form-input" type="date" id="paymentDueDateInput" required>
+                                        </div>
+                                        <div class="form-group" style="margin-bottom: 0;">
+                                            <label class="form-label" for="paymentPaidDateInput">Paid date (if
+                                                paid)</label>
+                                            <input class="form-input" type="date" id="paymentPaidDateInput">
+                                        </div>
+                                        <div class="form-group" style="margin-bottom: 0;">
+                                            <label class="form-label" for="paymentMilestoneSelect">Linked
+                                                milestone</label>
+                                            <select class="form-select" id="paymentMilestoneSelect">
+                                                <option value="">-- None / General --</option>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <!-- Timeline (Start – End) -->
+                                    <div class="form-group" style="grid-column: 1 / -1; margin-bottom: 0;">
+                                        <label class="form-label" for="paymentTimelineStartInput">Timeline (Gantt
+                                            Schedule Range)</label>
+                                        <div style="display:flex; align-items:center; gap:10px;">
+                                            <input class="form-input" type="date" id="paymentTimelineStartInput"
+                                                style="flex:1; min-width:0;">
+                                            <span style="color:#94a3b8; font-weight:700;">&ndash;</span>
+                                            <input class="form-input" type="date" id="paymentTimelineEndInput"
+                                                style="flex:1; min-width:0;">
+                                        </div>
+                                    </div>
+
+                                    <!-- Conditions & deliverables (textarea full width) -->
+                                    <div class="form-group" style="grid-column: 1 / -1; margin-bottom: 0;">
+                                        <label class="form-label" for="paymentConditionsInput">Payment Conditions &amp;
+                                            Deliverables</label>
+                                        <textarea class="form-input" id="paymentConditionsInput" rows="3"
+                                            placeholder="Scope, key deliverables, acceptance criteria, or invoice details..."></textarea>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Modal Footer -->
+                            <div class="modal-footer">
+                                <div>
+                                    <button type="button" class="btn-cancel" id="btnDeleteInlinePayment"
+                                        style="display:none; padding:10px 18px; background:#fee2e2; color:#dc2626; border:1px solid #fecaca; border-radius:var(--radius-md); font-weight:600; font-size:14px; cursor:pointer;"
+                                        onclick="deleteCurrentInlinePayment()">Delete</button>
+                                </div>
+                                <div style="display:flex; gap:10px; align-items:center;">
+                                    <button type="button" class="btn-cancel" onclick="closePaymentModal()"
+                                        style="padding:10px 18px; background:#ffffff; border:1px solid var(--border); border-radius:var(--radius-md); font-weight:600; font-size:14px; color:var(--text-muted); cursor:pointer;">Cancel</button>
+                                    <button type="submit" class="btn-save" id="btnSavePayment">Add Payment
+                                        Timeline</button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Payments Gantt / Timeline Grid -->
+                <div class="payment-gantt-container">
+                    <div class="payment-gantt-wrapper">
+                        <table class="payment-gantt-table" id="paymentGanttTable">
+                            <thead id="paymentGanttHead">
+                                <!-- Generated dynamically -->
+                            </thead>
+                            <tbody id="paymentGanttBody">
+                                <!-- Generated dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="payment-legend">
+                        <span>Legend:</span>
+                        <span class="legend-chip"><span class="chip-circle paid"></span> Paid</span>
+                        <span class="legend-chip"><span class="chip-circle pending"></span> Pending</span>
+                        <span class="legend-chip"><span class="chip-circle overdue"></span> Overdue</span>
+                        <span class="legend-chip"><span class="chip-line today"></span> Today line</span>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+
+    </main>
+
+
+    <script>
+        function handleLogout() {
+            if (confirm('Are you sure you want to sign out?')) {
+                localStorage.removeItem('active_project');
+                window.location.href = 'index.html';
+            }
+        }
+
+        let timelineItems = [];
+        let dateColumns = [];
+        let timelineStartDate;
+        let timelineEndDate;
+        let totalDurationDays;
+
+        function parseMilestoneDate(value) {
+            if (!value || value === 'No date set') return null;
+            const isoDate = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
+            if (isoDate) return new Date(Number(isoDate[1]), Number(isoDate[2]) - 1, Number(isoDate[3]));
+
+            const slashDate = String(value).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+            if (slashDate) return new Date(Number(slashDate[3]), Number(slashDate[1]) - 1, Number(slashDate[2]));
+
+            const parts = String(value).trim().match(/^(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})$/);
+            if (!parts) return null;
+            const month = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'].indexOf(parts[2].toLowerCase());
+            return month < 0 ? null : new Date(Number(parts[3]), month, Number(parts[1]));
+        }
+
+        function loadTimelineItems(milestones, tasks) {
+            const milestoneItems = milestones.map(milestone => {
+                const date = parseMilestoneDate(milestone.due_date || milestone.date || milestone.target_date);
+                return {
+                    type: 'milestone',
+                    name: milestone.milestone_name || milestone.title || milestone.name || 'Untitled milestone',
+                    status: ({
+                        PENDING: 'Pending',
+                        IN_PROGRESS: 'In Progress',
+                        COMPLETED: 'Completed',
+                        DELAYED: 'On Hold'
+                    })[String(milestone.status || 'PENDING').toUpperCase()] || 'Pending',
+                    date: date ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}` : null
+                };
+            });
+            const taskItems = tasks.map(task => {
+                const start = parseMilestoneDate(task.start_date || task.start);
+                const due = parseMilestoneDate(task.due_date || task.due);
+                const startDate = start || due;
+                const dueDate = due || start;
+                const status = String(task.status || 'TODO').toUpperCase();
+                return {
+                    type: 'task',
+                    name: task.task_name || task.name || 'Untitled task',
+                    status: ({
+                        TODO: 'Pending',
+                        IN_PROGRESS: 'In Progress',
+                        COMPLETED: 'Completed',
+                        BLOCKED: 'On Hold'
+                    })[status] || 'Pending',
+                    startDate: startDate ? `${startDate.getFullYear()}-${String(startDate.getMonth() + 1).padStart(2, '0')}-${String(startDate.getDate()).padStart(2, '0')}` : null,
+                    dueDate: dueDate ? `${dueDate.getFullYear()}-${String(dueDate.getMonth() + 1).padStart(2, '0')}-${String(dueDate.getDate()).padStart(2, '0')}` : null
+                };
+            });
+            timelineItems = [...taskItems, ...milestoneItems];
+        }
+
+        function configureTimelineDates() {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            let project = {};
+            try {
+                project = JSON.parse(localStorage.getItem('active_project') || '{}');
+            } catch (e) { }
+
+            const projectStartDate = parseMilestoneDate(project.startDate);
+            const projectDeadline = parseMilestoneDate(project.dueDate);
+            const itemDates = timelineItems
+                .flatMap(item => [item.date, item.startDate, item.dueDate])
+                .map(parseMilestoneDate)
+                .filter(Boolean);
+            const rangeStart = itemDates.reduce((earliest, date) => date < earliest ? date : earliest, projectStartDate || today);
+            const fallbackEnd = itemDates.reduce((latest, date) => date > latest ? date : latest, new Date(today));
+            fallbackEnd.setDate(fallbackEnd.getDate() + 42);
+            const rangeEnd = projectDeadline && projectDeadline > fallbackEnd ? projectDeadline : fallbackEnd;
+            if (rangeEnd < rangeStart) rangeEnd.setTime(rangeStart.getTime());
+
+            const start = new Date(rangeStart);
+            const dayOfWeek = (start.getDay() + 6) % 7;
+            start.setDate(start.getDate() - dayOfWeek);
+
+            dateColumns = [];
+            const columnDate = new Date(start);
+            while (columnDate <= rangeEnd) {
+                dateColumns.push({ label: columnDate.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }), date: new Date(columnDate) });
+                columnDate.setDate(columnDate.getDate() + 7);
+            }
+            timelineStartDate = dateColumns[0].date;
+            timelineEndDate = new Date(dateColumns[dateColumns.length - 1].date);
+            timelineEndDate.setDate(timelineEndDate.getDate() + 7);
+            totalDurationDays = (timelineEndDate - timelineStartDate) / (1000 * 60 * 60 * 24);
+        }
+
+        async function initTimeline() {
+            if (window.authReady) {
+                try { await window.authReady; } catch (e) { return; }
+            }
+            (function () {
+                try {
+                    const ap = localStorage.getItem('active_project');
+                    if (ap) {
+                        const proj = JSON.parse(ap);
+                        const brandEl = document.getElementById('sidebar-project-title');
+                        if (brandEl && proj.title) brandEl.textContent = proj.title;
+                    }
+                } catch (e) { }
+            })();
+            let projectId = null;
+            let milestoneData = [];
+            let taskData = [];
+            try {
+                if (!window.db) throw new Error('Supabase is not configured.');
+                const { data: authData, error: authError } = await window.db.auth.getUser();
+                if (authError) throw authError;
+                let project = JSON.parse(localStorage.getItem('active_project') || 'null');
+                projectId = Number(project && (project.project_id || project.id));
+                if (!authData.user) throw new Error('Sign in before viewing timeline.');
+                if (!Number.isSafeInteger(projectId) || projectId < 1) {
+                    const { data: projData, error: projErr } = await window.db.from('projects').select('*').order('project_id', { ascending: true }).limit(1).maybeSingle();
+                    if (projErr) throw projErr;
+                    if (projData) {
+                        const norm = {
+                            id: projData.project_id,
+                            project_id: projData.project_id,
+                            title: projData.project_name || 'Project',
+                            description: projData.description || '',
+                            status: projData.status || 'Planning',
+                            progress: Number(projData.progress) || 0
+                        };
+                        localStorage.setItem('active_project', JSON.stringify(norm));
+                        projectId = projData.project_id;
+                        const brandEl = document.getElementById('sidebar-project-title');
+                        if (brandEl && norm.title) brandEl.textContent = norm.title;
+                    } else {
+                        throw new Error('No shared projects found. Please create a project first from the dashboard.');
+                    }
+                }
+                const { data: projectData, error: projectError } = await window.db.from('projects')
+                    .select('*').eq('project_id', projectId).single();
+                if (projectError) throw projectError;
+                project = {
+                    ...project,
+                    ...projectData,
+                    id: projectData.project_id,
+                    project_id: projectData.project_id,
+                    title: projectData.project_name || 'Project',
+                    startDate: projectData.start_date || '',
+                    dueDate: projectData.end_date || ''
+                };
+                localStorage.setItem('active_project', JSON.stringify(project));
+                const brandEl = document.getElementById('sidebar-project-title');
+                if (brandEl) brandEl.textContent = project.title;
+
+                const [milestonesResult, tasksResult] = await Promise.all([
+                    window.db.from('milestones').select('*')
+                        .eq('project_id', projectId)
+                        .order('milestone_id', { ascending: true }),
+                    window.db.from('tasks').select('*')
+                        .eq('project_id', projectId)
+                        .order('task_id', { ascending: true })
+                ]);
+                if (milestonesResult.error) throw milestonesResult.error;
+                if (tasksResult.error) throw tasksResult.error;
+                milestoneData = milestonesResult.data || [];
+                taskData = tasksResult.data || [];
+                loadTimelineItems(milestoneData, taskData);
+            } catch (error) {
+                console.error('Load project timeline error:', error);
+                const status = document.getElementById('timeline-status');
+                status.textContent = `Timeline data could not be loaded from Supabase: ${error.message || error}`;
+                status.hidden = false;
+                timelineItems = [];
+            }
+            configureTimelineDates();
+            renderLeftSidebar();
+            renderGridHeaders();
+            renderRowsAndBars();
+            positionTodayLine();
+            initCustomScroll();
+            if (typeof window.revealPage === 'function') window.revealPage();
+            await initPayments(projectId, milestoneData);
+        }
+
+        function renderLeftSidebar() {
+            const container = document.getElementById('items-list-container');
+            container.innerHTML = timelineItems.map(item => {
+                const isMilestone = item.type === 'milestone';
+                const statusClass = item.status ? item.status.toLowerCase().replace(/\s+/g, '-') : '';
+                const hasDate = isMilestone ? item.date : (item.startDate || item.dueDate);
+                const itemName = !hasDate ? `${item.name} (No date set)` : item.name;
+                return `
+                    <div class="item-row-title" title="${escapeHtml(itemName)}">
+                        <span class="item-indicator ${isMilestone ? 'milestone' : ''}" style="${!isMilestone ? getStatusColor(statusClass) : ''}"></span>
+                        <span>${escapeHtml(itemName)}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderGridHeaders() {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+
+            const weeksHtml = dateColumns.map((col, i) => {
+                const weekStart = col.date;
+                const weekEnd = new Date(weekStart);
+                weekEnd.setDate(weekEnd.getDate() + 6);
+
+                const isCurrent = today >= weekStart && today <= weekEnd;
+
+                const fmtShort = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+                const dateRange = `${fmtShort(weekStart)} – ${fmtShort(weekEnd)}`;
+
+                return `<div class="grid-col-header${isCurrent ? ' is-current-week' : ''}">
+                    <span class="week-num">W${i + 1}</span>
+                    <span class="week-dates">${dateRange}</span>
+                </div>`;
+            }).join('');
+
+            document.getElementById('gridHeaderWeeks').innerHTML = weeksHtml;
+
+
+            const monthGroups = [];
+            dateColumns.forEach((col, i) => {
+                const monthName = col.date.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+                if (monthGroups.length === 0 || monthGroups[monthGroups.length - 1].name !== monthName) {
+                    monthGroups.push({ name: monthName, count: 1 });
+                } else {
+                    monthGroups[monthGroups.length - 1].count++;
+                }
+            });
+
+
+            const monthsHtml = monthGroups.map(g => {
+                const pct = (g.count / dateColumns.length * 100).toFixed(4);
+                return `<div class="grid-month-label" style="flex: ${g.count} 0 0%; min-width:${g.count * 130}px;">${g.name}</div>`;
+            }).join('');
+
+            document.getElementById('gridHeaderMonths').innerHTML = monthsHtml;
+        }
+
+        function renderRowsAndBars() {
+            const rowsContainer = document.getElementById('gridRows');
+            rowsContainer.innerHTML = timelineItems.map((item, index) => {
+                let elementHtml = '';
+
+                if (item.type === 'task' && item.startDate && item.dueDate) {
+                    const start = new Date(item.startDate);
+                    const due = new Date(item.dueDate);
+                    const leftPercent = Math.max(0, ((start - timelineStartDate) / (1000 * 60 * 60 * 24)) / totalDurationDays * 100);
+                    const widthPercent = Math.max(4, ((due - start) / (1000 * 60 * 60 * 24)) / totalDurationDays * 100);
+                    const statusClass = (item.status || 'pending').toLowerCase().replace(/\s+/g, '-');
+
+                    elementHtml = `
+                        <div class="task-bar ${statusClass}" style="left: ${leftPercent.toFixed(2)}%; width: ${widthPercent.toFixed(2)}%;" title="${escapeHtml(item.name)} (${item.startDate} - ${item.dueDate})">
+                            ${escapeHtml(item.name)}
+                        </div>
+                    `;
+                } else if (item.type === 'milestone' && item.date) {
+                    const date = new Date(item.date);
+                    const leftPercent = ((date - timelineStartDate) / (1000 * 60 * 60 * 24)) / totalDurationDays * 100;
+                    const statusClass = (item.status || 'pending').toLowerCase().replace(/\s+/g, '-');
+
+                    elementHtml = `
+                        <div class="milestone-bar ${escapeHtml(statusClass)}" style="left: ${leftPercent.toFixed(2)}%;" title="Milestone: ${escapeHtml(item.name)} (${item.status}, ${item.date})"></div>
+                    `;
+                }
+
+
+                const today2 = new Date(); today2.setHours(0, 0, 0, 0);
+                const cells = dateColumns.map(col => {
+                    const ws = col.date;
+                    const we = new Date(ws); we.setDate(we.getDate() + 6);
+                    const isCurrent = today2 >= ws && today2 <= we;
+                    return `<div class="grid-cell${isCurrent ? ' is-current-week' : ''}"></div>`;
+                }).join('');
+
+                return `
+                    <div class="grid-row">
+                        ${cells}
+                        ${elementHtml}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function positionTodayLine() {
+            const today = new Date();
+            const todayPercent = ((today - timelineStartDate) / (1000 * 60 * 60 * 24)) / totalDurationDays * 100;
+            const line = document.getElementById('todayLine');
+            if (line) {
+                line.style.left = `${todayPercent}%`;
+            }
+        }
+
+        function getStatusColor(status) {
+            switch (status) {
+                case 'pending': return 'background-color: var(--color-pending);';
+                case 'in-progress': return 'background-color: var(--color-inprogress);';
+                case 'completed': return 'background-color: var(--color-completed);';
+                case 'on-hold': return 'background-color: var(--color-onhold);';
+                default: return 'background-color: var(--color-pending);';
+            }
+        }
+
+
+        function initCustomScroll() {
+            const wrap = document.getElementById('timelineScrollWrap');
+            const thumb = document.getElementById('scrollThumb');
+
+            wrap.addEventListener('scroll', () => {
+                const maxScroll = wrap.scrollWidth - wrap.clientWidth;
+                if (maxScroll <= 0) return;
+                const ratio = wrap.scrollLeft / maxScroll;
+                const trackWidth = document.getElementById('scrollTrack').clientWidth - thumb.clientWidth;
+                thumb.style.left = `${ratio * trackWidth}px`;
+            });
+        }
+
+        function scrollTimeline(amount) {
+            const wrap = document.getElementById('timelineScrollWrap');
+            wrap.scrollBy({ left: amount, behavior: 'smooth' });
+        }
+
+        function handleTrackClick(e) {
+            const track = document.getElementById('scrollTrack');
+            const rect = track.getBoundingClientRect();
+            const clickX = e.clientX - rect.left;
+            const ratio = clickX / rect.width;
+            const wrap = document.getElementById('timelineScrollWrap');
+            wrap.scrollTo({ left: ratio * (wrap.scrollWidth - wrap.clientWidth), behavior: 'smooth' });
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        document.addEventListener('DOMContentLoaded', initTimeline);
+
+        function isDesktop() {
+            return window.innerWidth > 768;
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const edgeBtn = document.getElementById('sidebarEdgeToggle');
+            const backdrop = document.getElementById('sidebarBackdrop');
+
+            if (!sidebar) return;
+
+            const isClosed = sidebar.classList.toggle('closed');
+            if (edgeBtn) {
+                edgeBtn.classList.toggle('closed', isClosed);
+                edgeBtn.setAttribute('title', isClosed ? 'Open Sidebar' : 'Collapse Sidebar');
+            }
+            if (backdrop) {
+                backdrop.classList.toggle('active', !isClosed && !isDesktop());
+            }
+
+            if (isDesktop()) {
+                localStorage.setItem('sidebar_closed', isClosed ? 'true' : 'false');
+            }
+        }
+
+        function closeSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const edgeBtn = document.getElementById('sidebarEdgeToggle');
+            const backdrop = document.getElementById('sidebarBackdrop');
+            if (sidebar) sidebar.classList.add('closed');
+            if (edgeBtn) {
+                edgeBtn.classList.add('closed');
+                edgeBtn.setAttribute('title', 'Open Sidebar');
+            }
+            if (backdrop) backdrop.classList.remove('active');
+            if (isDesktop()) {
+                localStorage.setItem('sidebar_closed', 'true');
+            }
+        }
+
+        function openSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const edgeBtn = document.getElementById('sidebarEdgeToggle');
+            const backdrop = document.getElementById('sidebarBackdrop');
+            if (sidebar) sidebar.classList.remove('closed');
+            if (edgeBtn) {
+                edgeBtn.classList.remove('closed');
+                edgeBtn.setAttribute('title', 'Collapse Sidebar');
+            }
+            if (backdrop && !isDesktop()) {
+                backdrop.classList.add('active');
+            }
+            if (isDesktop()) {
+                localStorage.setItem('sidebar_closed', 'false');
+            }
+        }
+
+        (function initSidebar() {
+            if (!isDesktop()) {
+                closeSidebar();
+            } else {
+                if (localStorage.getItem('sidebar_closed') === 'true') {
+                    closeSidebar();
+                }
+            }
+
+            window.addEventListener('resize', () => {
+                const backdrop = document.getElementById('sidebarBackdrop');
+                if (isDesktop() && backdrop) {
+                    backdrop.classList.remove('active');
+                }
+            });
+        })();
+
+
+        /* ==========================================================================
+           Payments Timeline Logic
+           ========================================================================== */
+        let projectPayments = [];
+        let projectMilestonesList = [];
+        let activePaymentProjectId = null;
+
+        function getEffectivePaymentStatus(payment) {
+            if (!payment) return 'Pending';
+            const statusUpper = String(payment.status || 'Pending').trim().toUpperCase();
+            if (statusUpper === 'PAID' || (payment.paid_date && String(payment.paid_date).trim() !== '')) return 'Paid';
+            if (payment.due_date) {
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                const dueStr = String(payment.due_date).split('T')[0];
+                const due = new Date(dueStr + 'T00:00:00');
+                if (!isNaN(due.getTime()) && due < today) return 'Overdue';
+            }
+            return payment.status || 'Pending';
+        }
+
+        function formatBND(amount) {
+            const num = Number(amount) || 0;
+            return 'BND ' + num.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+        }
+
+        function formatPaymentDateDisplay(dateStr) {
+            if (!dateStr) return '-';
+            const cleanStr = String(dateStr).split('T')[0];
+            const d = new Date(cleanStr + 'T00:00:00');
+            if (isNaN(d.getTime())) return dateStr;
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            const day = String(d.getDate()).padStart(2, '0');
+            const month = months[d.getMonth()];
+            return day + ' ' + month;
+        }
+
+        function formatFullDate(dateStr) {
+            if (!dateStr) return '';
+            const dt = new Date(String(dateStr).split('T')[0] + 'T00:00:00');
+            if (isNaN(dt.getTime())) return String(dateStr);
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            return String(dt.getDate()).padStart(2, '0') + ' ' + months[dt.getMonth()] + ' ' + dt.getFullYear();
+        }
+
+        // Turns two calendar dates into a contract-style month range label,
+        // e.g. AUG 2026 – SEP 2026 (same year) or DEC 2026 – MAY 2027 (crossing years).
+        function formatTimelineRange(startStr, endStr) {
+            if (!startStr && !endStr) return '';
+            const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+            const one = (str) => {
+                const dt = new Date(String(str).split('T')[0] + 'T00:00:00');
+                return isNaN(dt.getTime()) ? String(str) : months[dt.getMonth()] + ' ' + dt.getFullYear();
+            };
+            if (!startStr) return one(endStr);
+            if (!endStr) return one(startStr);
+            let a = new Date(String(startStr).split('T')[0] + 'T00:00:00');
+            let b = new Date(String(endStr).split('T')[0] + 'T00:00:00');
+            if (isNaN(a.getTime()) || isNaN(b.getTime())) return '';
+            if (a > b) { const tmp = a; a = b; b = tmp; }
+            if (a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear()) {
+                return months[a.getMonth()] + ' ' + a.getFullYear();
+            }
+            if (a.getFullYear() === b.getFullYear()) {
+                return months[a.getMonth()] + ' \u2013 ' + months[b.getMonth()] + ' ' + b.getFullYear();
+            }
+            return months[a.getMonth()] + ' ' + a.getFullYear() + ' \u2013 ' + months[b.getMonth()] + ' ' + b.getFullYear();
+        }
+
+        async function initPayments(projectId, milestones) {
+            activePaymentProjectId = projectId;
+            projectMilestonesList = milestones || [];
+            const status = document.getElementById('payments-status');
+            if (status) {
+                status.textContent = '';
+                status.hidden = true;
+            }
+
+            // Populate milestone dropdown in modal
+            const msSelect = document.getElementById('paymentMilestoneSelect');
+            if (msSelect) {
+                msSelect.innerHTML = '<option value="">-- None / General --</option>' +
+                    projectMilestonesList.map(m => {
+                        const mId = m.milestone_id || m.id;
+                        const mTitle = m.milestone_name || m.title || ('Milestone #' + mId);
+                        return '<option value="' + mId + '">' + escapeHtml(mTitle) + '</option>';
+                    }).join('');
+            }
+
+            try {
+                await loadPaymentsData();
+            } catch (error) {
+                console.error('Load project payments error:', error);
+                if (status) {
+                    status.textContent = `Payment data could not be loaded from Supabase: ${error.message || error}`;
+                    status.hidden = false;
+                }
+                projectPayments = [];
+            }
+
+            refreshPaymentsUI();
+        }
+
+        async function loadPaymentsData() {
+            if (!window.db || !activePaymentProjectId) {
+                const storageKey = 'project_payments_' + activePaymentProjectId;
+                const cached = localStorage.getItem(storageKey);
+                if (cached) {
+                    try { projectPayments = JSON.parse(cached); return; } catch (e) { }
+                }
+                throw new Error('Select a Supabase project before loading payments.');
+            }
+            try {
+                const { data, error } = await window.db.from('payments')
+                    .select('*')
+                    .eq('project_id', activePaymentProjectId)
+                    .order('due_date', { ascending: true });
+                if (error) throw error;
+                projectPayments = (data || []).map(p => ({
+                    id: p.id,
+                    project_id: p.project_id,
+                    milestone_id: p.milestone_id,
+                    title: p.title || p.payment_title || 'Payment',
+                    amount: Number(p.amount) || 0,
+                    due_date: p.due_date ? String(p.due_date).split('T')[0] : null,
+                    paid_date: p.paid_date ? String(p.paid_date).split('T')[0] : null,
+                    status: p.status || 'Pending',
+                    notes: p.notes || '',
+                    schedule_ref: p.schedule_ref || '',
+                    timeline_months: p.timeline_months || '',
+                    timeline_start: p.timeline_start ? String(p.timeline_start).split('T')[0] : '',
+                    timeline_end: p.timeline_end ? String(p.timeline_end).split('T')[0] : '',
+                    percent_value: (p.percent_value === null || p.percent_value === undefined || p.percent_value === '' || isNaN(p.percent_value)) ? null : Number(p.percent_value),
+                    payment_conditions: p.payment_conditions || ''
+                }));
+                const storageKey = 'project_payments_' + activePaymentProjectId;
+                localStorage.setItem(storageKey, JSON.stringify(projectPayments));
+            } catch (err) {
+                const storageKey = 'project_payments_' + activePaymentProjectId;
+                const cached = localStorage.getItem(storageKey);
+                if (cached) {
+                    try {
+                        projectPayments = JSON.parse(cached);
+                        console.warn('Supabase offline or load error, loaded cached payments from localStorage:', err);
+                        return;
+                    } catch (e) { }
+                }
+                throw err;
+            }
+        }
+
+        async function savePaymentRecord(payment) {
+            if (!window.db || !activePaymentProjectId) {
+                throw new Error('Select a Supabase project before saving payments.');
+            }
+            const mId = payment.milestone_id ? (isNaN(Number(payment.milestone_id)) ? String(payment.milestone_id) : Number(payment.milestone_id)) : null;
+            const payload = {
+                project_id: activePaymentProjectId,
+                milestone_id: mId,
+                title: payment.title,
+                amount: Number(payment.amount) || 0,
+                due_date: payment.due_date ? String(payment.due_date).split('T')[0] : null,
+                paid_date: payment.paid_date ? String(payment.paid_date).split('T')[0] : null,
+                status: payment.status,
+                notes: payment.notes || null,
+                schedule_ref: payment.schedule_ref || null,
+                timeline_months: payment.timeline_months || null,
+                timeline_start: payment.timeline_start ? String(payment.timeline_start).split('T')[0] : null,
+                timeline_end: payment.timeline_end ? String(payment.timeline_end).split('T')[0] : null,
+                percent_value: (payment.percent_value === undefined || payment.percent_value === null || payment.percent_value === '' || isNaN(payment.percent_value)) ? null : Number(payment.percent_value),
+                payment_conditions: payment.payment_conditions || null
+            };
+            const result = payment.id !== null && payment.id !== undefined
+                ? await window.db.from('payments').update(payload).eq('id', payment.id).eq('project_id', activePaymentProjectId).select().single()
+                : await window.db.from('payments').insert([payload]).select().single();
+            if (result.error) throw result.error;
+            // Make the timeline follow the saved payment's week on the next render
+            paymentViewFollowId = (result.data && result.data.id) || payment.id;
+            paymentViewNeedsFollow = true;
+            return result.data;
+        }
+
+        async function deletePaymentRecord(paymentId) {
+            if (!window.db || !activePaymentProjectId) {
+                throw new Error('Select a Supabase project before deleting payments.');
+            }
+            const { error } = await window.db.from('payments').delete()
+                .eq('id', paymentId).eq('project_id', activePaymentProjectId);
+            if (error) throw error;
+            projectPayments = projectPayments.filter(p => String(p.id) !== String(paymentId));
+            const storageKey = 'project_payments_' + activePaymentProjectId;
+            localStorage.setItem(storageKey, JSON.stringify(projectPayments));
+        }
+
+        function refreshPaymentsUI() {
+            const btnEdit = document.getElementById('btnHeaderEditPayment');
+            if (btnEdit) {
+                const hasPayments = projectPayments && projectPayments.length > 0;
+                btnEdit.disabled = !hasPayments;
+                btnEdit.style.opacity = hasPayments ? '1' : '0.55';
+                btnEdit.style.cursor = hasPayments ? 'pointer' : 'not-allowed';
+            }
+            renderPaymentMetrics();
+            renderPaymentGantt();
+        }
+
+        function renderPaymentMetrics() {
+            let totalBilled = 0;
+            let received = 0;
+            let outstanding = 0;
+            let overdueCount = 0;
+
+            projectPayments.forEach(p => {
+                const amt = Number(p.amount) || 0;
+                totalBilled += amt;
+                const effStatus = getEffectivePaymentStatus(p);
+                if (effStatus === 'Paid') {
+                    received += amt;
+                } else {
+                    outstanding += amt;
+                    if (effStatus === 'Overdue') {
+                        overdueCount++;
+                    }
+                }
+            });
+
+            document.getElementById('metricTotalBilled').textContent = formatBND(totalBilled);
+            document.getElementById('metricReceived').textContent = formatBND(received);
+            document.getElementById('metricOutstanding').textContent = formatBND(outstanding);
+            document.getElementById('metricOverdue').textContent = overdueCount === 1 ? '1 payment' : overdueCount + ' payments';
+        }
+
+        // Weekly columns span the WHOLE project — start to end — instead of one navigable month.
+        // Uses the same range logic as the milestone Gantt (configureTimelineDates):
+        // project start date → project end date, widened to include payment dates so no
+        // payment marker is ever cut off. Week numbering restarts at Week 1 from project start.
+        // renderPaymentGantt() pages through these columns WEEKS_PER_VIEW at a time
+        // (paymentViewOffset = index of the first visible week column).
+        const WEEKS_PER_VIEW = 5;
+        let paymentViewOffset = 0;
+        // Dynamic view: jump to the relevant week page whenever the payment data changes
+        // (initial load, save). Clear after the first render so manual paging sticks.
+        let paymentViewNeedsFollow = true;
+        let paymentViewFollowId = null;
+
+        function navigatePaymentWeeks(direction) {
+            paymentViewOffset += direction * WEEKS_PER_VIEW;
+            if (paymentViewOffset < 0) paymentViewOffset = 0;
+            renderPaymentGantt(); // renderer clamps the other edge
+        }
+
+        function getPaymentTimelineRange(payment) {
+            let start = parseMilestoneDate(payment.timeline_start);
+            let end = parseMilestoneDate(payment.timeline_end);
+            if (!start && !end) return null;
+            if (!start) start = new Date(end);
+            if (!end) end = new Date(start);
+            if (end < start) [start, end] = [end, start];
+            return { start, end };
+        }
+
+        function getProjectRangeWeeks() {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            let project = {};
+            try {
+                project = JSON.parse(localStorage.getItem('active_project') || '{}');
+            } catch (e) { }
+
+            const projectStartDate = parseMilestoneDate(project.startDate);
+            const projectDeadline = parseMilestoneDate(project.dueDate);
+
+            // Every date a payment marker could be plotted on (paid date when paid, else due date)
+            const paymentDates = projectPayments
+                .flatMap(p => {
+                    const range = getPaymentTimelineRange(p);
+                    if (range) return [range.start, range.end];
+                    const markerDate = getEffectivePaymentStatus(p) === 'Paid' ? (p.paid_date || p.due_date) : p.due_date;
+                    const parsed = markerDate ? parseMilestoneDate(String(markerDate).split('T')[0]) : null;
+                    return parsed ? [parsed] : [];
+                });
+
+            let rangeStart = projectStartDate || today;
+            paymentDates.forEach(d => { if (d < rangeStart) rangeStart = d; });
+
+            let rangeEnd;
+            if (projectDeadline) {
+                rangeEnd = projectDeadline;
+            } else {
+                rangeEnd = new Date(paymentDates.reduce((latest, d) => d > latest ? d : latest, new Date(today)));
+                rangeEnd.setDate(rangeEnd.getDate() + 42); // breathing room, same as the milestone Gantt
+            }
+            paymentDates.forEach(d => { if (d > rangeEnd) rangeEnd = d; });
+            if (rangeEnd < rangeStart) rangeEnd = new Date(rangeStart);
+
+
+            const start = new Date(rangeStart);
+            const dayOfWeek = (start.getDay() + 6) % 7;
+            start.setDate(start.getDate() - dayOfWeek);
+
+            const weeks = [];
+            let weekNum = 1;
+            const columnDate = new Date(start);
+            while (columnDate <= rangeEnd) {
+                const weekEnd = new Date(columnDate);
+                weekEnd.setDate(weekEnd.getDate() + 6);
+
+                const fmt = d => String(d.getDate()).padStart(2, '0');
+                const mShort = d => d.toLocaleDateString('en-US', { month: 'short' });
+
+                weeks.push({
+                    weekNum: weekNum++,
+                    start: new Date(columnDate),
+                    end: new Date(weekEnd),
+                    label: mShort(columnDate) + ' ' + fmt(columnDate) + '-' + fmt(weekEnd)
+                });
+
+                columnDate.setDate(columnDate.getDate() + 7);
+            }
+            return { weeks: weeks, rangeStart: rangeStart, rangeEnd: rangeEnd };
+        }
+
+        function renderPaymentGantt() {
+            const thead = document.getElementById('paymentGanttHead');
+            const tbody = document.getElementById('paymentGanttBody');
+            if (!thead || !tbody) return;
+
+
+            const allWeeks = getProjectRangeWeeks().weeks;
+
+
+            if (paymentViewNeedsFollow && allWeeks.length) {
+                paymentViewNeedsFollow = false;
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                const lastEnd = new Date(allWeeks[allWeeks.length - 1].end.getTime());
+                let target = null;
+
+                if (paymentViewFollowId !== null) {
+                    const fp = projectPayments.find(pp => String(pp.id) === String(paymentViewFollowId));
+                    if (fp) {
+                        const eff = getEffectivePaymentStatus(fp);
+                        const dateStr = (eff === 'Paid' ? (fp.paid_date || fp.due_date) : fp.due_date) || '';
+                        const d = parseMilestoneDate(String(dateStr).split('T')[0]);
+                        if (d) target = d;
+                    }
+                    paymentViewFollowId = null;
+                }
+
+                if (!target && today >= allWeeks[0].start && today <= lastEnd) {
+                    target = today;
+                }
+
+                if (!target) {
+                    const dates = projectPayments
+                        .map(pp => {
+                            const eff = getEffectivePaymentStatus(pp);
+                            const s = String((eff === 'Paid' ? (pp.paid_date || pp.due_date) : pp.due_date) || '').split('T')[0];
+                            return s ? parseMilestoneDate(s) : null;
+                        })
+                        .filter(Boolean);
+                    const upcoming = dates.filter(d => d >= today).sort((a, b) => a - b)[0];
+                    const nearest = dates.slice().sort((a, b) => Math.abs(a - today) - Math.abs(b - today))[0];
+                    target = upcoming || nearest || null;
+                }
+
+                if (target) {
+                    const idx = allWeeks.findIndex(w => target >= w.start && target <= w.end);
+                    if (idx >= 0) paymentViewOffset = Math.floor(idx / WEEKS_PER_VIEW) * WEEKS_PER_VIEW;
+                }
+            }
+
+            let startIdx = Math.min(paymentViewOffset, Math.max(0, allWeeks.length - WEEKS_PER_VIEW));
+            paymentViewOffset = startIdx;
+            const weeks = allWeeks.slice(startIdx, startIdx + WEEKS_PER_VIEW);
+
+            // Arrow states: prev disabled on first page, next disabled on last page
+            const btnPrev = document.getElementById('btnPrevWeeks');
+            const btnNext = document.getElementById('btnNextWeeks');
+            if (btnPrev) btnPrev.disabled = startIdx <= 0;
+            if (btnNext) btnNext.disabled = startIdx + WEEKS_PER_VIEW >= allWeeks.length;
+
+            // Date-range pill: span of the weeks currently on screen
+            const rangeLabel = document.getElementById('paymentRangeLabel');
+            if (rangeLabel && weeks.length) {
+                const fmtRange = d => d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+                rangeLabel.textContent = fmtRange(weeks[0].start) + ' \u2013 ' + fmtRange(weeks[weeks.length - 1].end);
+            }
+
+            // Header note under "Milestone Description" shows the month-year span on screen
+            let monthName = '';
+            if (weeks.length) {
+                const first = weeks[0].start, last = weeks[weeks.length - 1].end;
+                monthName = first.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
+                if (last.getMonth() !== first.getMonth() || last.getFullYear() !== first.getFullYear()) {
+                    monthName += ' \u2013 ' + last.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
+                }
+            }
+
+            // Table Header — schedule info columns, then the week grid
+            let headHtml = '<tr>';
+            headHtml += '<th><span class="g-h-label">Milestone Description</span><span class="gantt-month-name">' + escapeHtml(monthName) + '</span></th>';
+            headHtml += '<th class="g-h-ref">Schedule H. Ref.</th>';
+            headHtml += '<th class="g-h-timeline">Timeline</th>';
+            headHtml += '<th class="g-h-pct">%</th>';
+            headHtml += '<th class="g-h-amount">Amount (BND)</th>';
+            headHtml += '<th class="g-h-cond">Payment Conditions &amp; Deliverables</th>';
+            weeks.forEach(w => {
+                headHtml += '<th>' +
+                    '<span class="gantt-week-title">Week ' + w.weekNum + '</span>' +
+                    '<span class="gantt-week-dates">' + escapeHtml(w.label) + '</span>' +
+                    '</th>';
+            });
+            headHtml += '</tr>';
+            thead.innerHTML = headHtml;
+
+            // Today reference
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            if (projectPayments.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="' + (weeks.length + 6) + '" style="text-align:center; padding:30px; color:#94a3b8;">No payments scheduled yet.</td></tr>';
+                return;
+            }
+
+            const milestoneMap = {};
+            projectMilestonesList.forEach(m => {
+                const mId = m.milestone_id || m.id;
+                milestoneMap[mId] = m.milestone_name || m.title || '';
+            });
+
+            // Schedule order (earliest due date first)
+            const payments = projectPayments.slice()
+                .sort((a, b) => String(a.due_date || '9999-99-99').localeCompare(String(b.due_date || '9999-99-99')));
+
+            // Table Rows
+            let bodyHtml = '';
+            payments.forEach((p, idx) => {
+                const effStatus = getEffectivePaymentStatus(p);
+                const pDateStr = effStatus === 'Paid' ? (p.paid_date || p.due_date) : p.due_date;
+                const cleanPDateStr = pDateStr ? String(pDateStr).split('T')[0] : null;
+                const pDate = cleanPDateStr ? new Date(cleanPDateStr + 'T00:00:00') : null;
+                const timelineRange = getPaymentTimelineRange(p);
+                const plottedStart = timelineRange ? timelineRange.start : pDate;
+                const plottedEnd = timelineRange ? timelineRange.end : pDate;
+                const milestoneName = p.milestone_id ? (milestoneMap[p.milestone_id] || '') : '';
+                const timelineDisplay = p.timeline_months || formatTimelineRange(p.timeline_start, p.timeline_end) || formatFullDate(p.due_date);
+                const percentDisplay = (p.percent_value !== null && p.percent_value !== undefined && p.percent_value !== '' && !isNaN(p.percent_value)) ? Number(p.percent_value).toFixed(1) + '%' : '';
+                const dueStyle = effStatus === 'Overdue'
+                    ? ' style="color:#b92a1b; font-weight:600;"'
+                    : (effStatus === 'Paid' ? ' style="color:#64748b;"' : '');
+
+                bodyHtml += '<tr>';
+                bodyHtml += '<td class="col-title" title="' + escapeHtml(p.title) + '">' +
+                    '<div class="g-desc-main">' + (idx + 1) + '. ' + escapeHtml(p.title) + '</div>' +
+                    (milestoneName ? '<div class="g-desc-sub">milestone: ' + escapeHtml(milestoneName) + '</div>' : '') +
+                    '</td>';
+                bodyHtml += '<td class="g-ref">' + escapeHtml(p.schedule_ref || '') + '</td>';
+                bodyHtml += '<td class="g-time"' + dueStyle + '>' + escapeHtml(timelineDisplay) +
+                    (effStatus === 'Paid' && p.paid_date ? '<br><span style="font-size:10.5px;">paid ' + escapeHtml(formatFullDate(p.paid_date)) + '</span>' : '') + '</td>';
+                bodyHtml += '<td class="g-pct">' + escapeHtml(percentDisplay) + '</td>';
+                bodyHtml += '<td class="g-amt">' + formatBND(p.amount) + '</td>';
+                bodyHtml += '<td class="g-cond" title="' + escapeHtml(p.payment_conditions || p.notes || '') + '">' + escapeHtml(p.payment_conditions || p.notes || '') + '</td>';
+
+                weeks.forEach(w => {
+                    let markerHtml = '';
+                    if (timelineRange && plottedStart && plottedEnd) {
+                        const weekEndExclusive = new Date(w.start);
+                        weekEndExclusive.setDate(weekEndExclusive.getDate() + 7);
+                        const rangeEndExclusive = new Date(plottedEnd);
+                        rangeEndExclusive.setDate(rangeEndExclusive.getDate() + 1);
+                        const visibleStart = plottedStart > w.start ? plottedStart : w.start;
+                        const visibleEnd = rangeEndExclusive < weekEndExclusive ? rangeEndExclusive : weekEndExclusive;
+                        if (visibleStart < visibleEnd) {
+                            const weekDuration = weekEndExclusive - w.start;
+                            const left = ((visibleStart - w.start) / weekDuration) * 100;
+                            const width = ((visibleEnd - visibleStart) / weekDuration) * 100;
+                            const plottedRangeLabel = timelineRange
+                                ? `${formatFullDate(p.timeline_start || p.timeline_end)} – ${formatFullDate(p.timeline_end || p.timeline_start)}`
+                                : formatPaymentDateDisplay(pDateStr);
+                            const tooltip = `${p.title} • ${effStatus} • ${plottedRangeLabel}`;
+                            markerHtml = '<button type="button" class="payment-range-bar ' + effStatus.toLowerCase() +
+                                '" style="left:' + left + '%; width:' + width + '%;" title="' + escapeHtml(tooltip) +
+                                '" aria-label="' + escapeHtml(tooltip) + '" onclick="openEditPaymentModal(' +
+                                JSON.stringify(String(p.id)) + ')"></button>';
+                        }
+                    }
+                    else if (pDate && pDate >= w.start && pDate <= w.end) {
+                        const markerClass = effStatus.toLowerCase();
+                        const tooltip = p.title + ' • ' + formatBND(p.amount) + ' (' + effStatus + ', ' + formatPaymentDateDisplay(pDateStr) + ')';
+                        markerHtml = '<span class="payment-marker ' + markerClass + '" title="' + escapeHtml(tooltip) + '" onclick="openEditPaymentModal(' + JSON.stringify(String(p.id)) + ')"></span>';
+                    }
+
+
+                    // Check if today falls in this week
+                    let todayLineHtml = '';
+                    if (today >= w.start && today <= w.end) {
+                        const dayOffset = (today - w.start) / (1000 * 60 * 60 * 24);
+                        const leftPct = Math.min(95, Math.max(5, (dayOffset / 7) * 100));
+                        todayLineHtml = '<div class="chip-line today" style="position:absolute; top:0; bottom:0; left:' + leftPct + '%; height:100%; pointer-events:none;"></div>';
+                    }
+
+                    bodyHtml += '<td style="position:relative;">' + todayLineHtml + markerHtml + '</td>';
+                });
+
+                bodyHtml += '</tr>';
+            });
+
+            tbody.innerHTML = bodyHtml;
+        }
+
+        async function markPaymentAsPaid(paymentId) {
+            const p = projectPayments.find(item => String(item.id) === String(paymentId));
+            if (!p) return;
+            const todayStr = new Date().toISOString().split('T')[0];
+            await updatePaymentStatus(p, 'Paid', todayStr);
+        }
+
+        async function togglePaymentStatus(paymentId) {
+            const p = projectPayments.find(item => String(item.id) === String(paymentId));
+            if (!p) return;
+            const current = getEffectivePaymentStatus(p);
+            const paid = current !== 'Paid';
+            await updatePaymentStatus(p, paid ? 'Paid' : 'Pending', paid ? new Date().toISOString().split('T')[0] : null);
+        }
+
+        async function updatePaymentStatus(payment, status, paidDate) {
+            try {
+                const saved = await savePaymentRecord({ ...payment, status, paid_date: paidDate });
+                Object.assign(payment, saved);
+                const storageKey = 'project_payments_' + activePaymentProjectId;
+                localStorage.setItem(storageKey, JSON.stringify(projectPayments));
+                refreshPaymentsUI();
+            } catch (error) {
+                console.error('Update payment status error:', error);
+                alert(`Could not update payment in Supabase: ${error.message || error}`);
+            }
+        }
+
+        function toggleAddPaymentPanel() {
+            const overlay = document.getElementById('paymentModalOverlay');
+            if (!overlay) return;
+            if (overlay.classList.contains('open') || overlay.style.display === 'flex') {
+                closePaymentModal();
+            } else {
+                openInlinePaymentForm(null);
+            }
+        }
+
+        function resetPaymentForm() {
+            openInlinePaymentForm(null);
+        }
+
+        function closePaymentModal() {
+            const overlay = document.getElementById('paymentModalOverlay');
+            if (overlay) {
+                overlay.classList.remove('open');
+                overlay.style.display = 'none';
+            }
+        }
+
+        function handlePaymentBackdropClick(e) {
+            if (e.target.id === 'paymentModalOverlay') {
+                closePaymentModal();
+            }
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closePaymentModal();
+        });
+
+        function openEditPaymentFromHeader() {
+            if (!projectPayments || projectPayments.length === 0) {
+                alert('No payments found to edit.');
+                return;
+            }
+            const currentId = document.getElementById('paymentId')?.value;
+            const target = (currentId && projectPayments.find(p => String(p.id) === String(currentId))) || projectPayments[0];
+            openEditPaymentModal(target.id);
+        }
+
+        function openInlinePaymentForm(paymentId) {
+            const overlay = document.getElementById('paymentModalOverlay');
+            if (!overlay) return;
+            const titleEl = document.getElementById('paymentInlineTitle');
+            const saveBtn = document.getElementById('btnSavePayment');
+            const delBtn = document.getElementById('btnDeleteInlinePayment');
+
+            overlay.classList.add('open');
+            overlay.style.display = 'flex';
+
+            if (paymentId !== null && paymentId !== undefined) {
+                const p = projectPayments.find(item => String(item.id) === String(paymentId));
+                if (!p) { closePaymentModal(); return; }
+                if (titleEl) titleEl.textContent = 'Edit Payment Timeline';
+                if (saveBtn) saveBtn.textContent = 'Update Payment Timeline';
+                if (delBtn) delBtn.style.display = 'inline-block';
+
+                const selGroup = document.getElementById('editPaymentSelectorGroup');
+                const selDropdown = document.getElementById('editPaymentSelector');
+                if (selGroup && selDropdown) {
+                    selGroup.style.display = 'block';
+                    selDropdown.innerHTML = projectPayments.map((item, idx) => {
+                        const amtStr = formatBND(item.amount);
+                        const sel = String(item.id) === String(p.id) ? ' selected' : '';
+                        return '<option value="' + item.id + '"' + sel + '>' + (idx + 1) + '. ' + escapeHtml(item.title) + ' (' + amtStr + ')' + '</option>';
+                    }).join('');
+                }
+                document.getElementById('paymentId').value = p.id;
+                document.getElementById('paymentTitleInput').value = p.title || '';
+                document.getElementById('paymentScheduleRefInput').value = p.schedule_ref || '';
+                document.getElementById('paymentDueDateInput').value = p.due_date || '';
+                document.getElementById('paymentPaidDateInput').value = p.paid_date || '';
+                document.getElementById('paymentPercentInput').value = (p.percent_value === null || p.percent_value === undefined) ? '' : p.percent_value;
+                document.getElementById('paymentAmountInput').value = p.amount || '';
+                document.getElementById('paymentTimelineStartInput').value = p.timeline_start || '';
+                document.getElementById('paymentTimelineEndInput').value = p.timeline_end || '';
+                document.getElementById('paymentMilestoneSelect').value = p.milestone_id || '';
+                document.getElementById('paymentConditionsInput').value = p.payment_conditions || '';
+                document.getElementById('paymentNotesInput').value = p.notes || '';
+                document.getElementById('paymentStatusSelect').value = p.status || 'Pending';
+            } else {
+                if (titleEl) titleEl.textContent = 'Add Payment Timeline';
+                if (saveBtn) saveBtn.textContent = 'Add Payment Timeline';
+                if (delBtn) delBtn.style.display = 'none';
+                const selGroup = document.getElementById('editPaymentSelectorGroup');
+                if (selGroup) selGroup.style.display = 'none';
+                document.getElementById('paymentId').value = '';
+                document.getElementById('paymentTitleInput').value = '';
+                document.getElementById('paymentScheduleRefInput').value = '';
+                document.getElementById('paymentDueDateInput').value = new Date().toISOString().split('T')[0];
+                document.getElementById('paymentPaidDateInput').value = '';
+                document.getElementById('paymentPercentInput').value = '';
+                document.getElementById('paymentAmountInput').value = '';
+                document.getElementById('paymentTimelineStartInput').value = '';
+                document.getElementById('paymentTimelineEndInput').value = '';
+                document.getElementById('paymentMilestoneSelect').value = '';
+                document.getElementById('paymentConditionsInput').value = '';
+                document.getElementById('paymentNotesInput').value = '';
+                document.getElementById('paymentStatusSelect').value = 'Pending';
+            }
+
+            setTimeout(() => {
+                const firstInput = document.getElementById('paymentTitleInput');
+                if (firstInput) firstInput.focus();
+            }, 30);
+        }
+
+        // "Add Payment" and edit (marker / any edit entry point) use the same inline panel.
+        function openAddPaymentModal() {
+            openInlinePaymentForm(null);
+        }
+
+        function openEditPaymentModal(paymentId) {
+            openInlinePaymentForm(paymentId);
+        }
+
+        async function deleteCurrentInlinePayment() {
+            const idVal = document.getElementById('paymentId').value;
+            if (!idVal) return;
+            if (!confirm('Are you sure you want to delete this payment?')) return;
+            const pId = isNaN(Number(idVal)) ? idVal : Number(idVal);
+            try {
+                await deletePaymentRecord(pId);
+                closePaymentModal();
+                refreshPaymentsUI();
+            } catch (error) {
+                console.error('Delete payment error:', error);
+                alert(`Could not delete payment from Supabase: ${error.message || error}`);
+            }
+        }
+
+        async function handlePaymentSubmit(event) {
+            event.preventDefault();
+            const idVal = document.getElementById('paymentId').value;
+            const isEdit = Boolean(idVal);
+
+            const title = document.getElementById('paymentTitleInput').value.trim();
+            const milestoneId = document.getElementById('paymentMilestoneSelect').value || null;
+            const amount = parseFloat(document.getElementById('paymentAmountInput').value) || 0;
+            const dueDate = document.getElementById('paymentDueDateInput').value;
+            const paidDate = document.getElementById('paymentPaidDateInput').value || null;
+            const notes = document.getElementById('paymentNotesInput').value.trim();
+
+            // Mockup has no status picker: a filled paid date = Paid, otherwise stay/amend to Pending.
+            let status = document.getElementById('paymentStatusSelect').value || 'Pending';
+            if (paidDate) status = 'Paid';
+            else if (status === 'Paid') status = 'Pending';
+            const scheduleRef = document.getElementById('paymentScheduleRefInput').value.trim();
+            const timelineStart = document.getElementById('paymentTimelineStartInput').value || null;
+            const timelineEnd = document.getElementById('paymentTimelineEndInput').value || null;
+            const timelineMonths = formatTimelineRange(timelineStart, timelineEnd);
+            const percentRaw = parseFloat(document.getElementById('paymentPercentInput').value);
+            const percentValue = isNaN(percentRaw) ? null : percentRaw;
+            const conditions = document.getElementById('paymentConditionsInput').value.trim();
+
+            if (!title || !dueDate) {
+                alert('Please enter a payment title and due date.');
+                return;
+            }
+
+            let paymentObj;
+            if (isEdit) {
+                const pId = isNaN(Number(idVal)) ? idVal : Number(idVal);
+                const existing = projectPayments.find(p => String(p.id) === String(pId));
+                if (!existing) {
+                    alert('This payment is no longer available. Reload the page and try again.');
+                    return;
+                }
+                paymentObj = {
+                    ...existing,
+                    title, milestone_id: milestoneId, amount, due_date: dueDate, status, paid_date: paidDate, notes,
+                    schedule_ref: scheduleRef, timeline_months: timelineMonths, timeline_start: timelineStart,
+                    timeline_end: timelineEnd, percent_value: percentValue, payment_conditions: conditions
+                };
+            } else {
+                paymentObj = {
+                    project_id: activePaymentProjectId,
+                    milestone_id: milestoneId,
+                    title,
+                    amount,
+                    due_date: dueDate,
+                    status,
+                    paid_date: paidDate,
+                    notes,
+                    schedule_ref: scheduleRef,
+                    timeline_months: timelineMonths,
+                    timeline_start: timelineStart,
+                    timeline_end: timelineEnd,
+                    percent_value: percentValue,
+                    payment_conditions: conditions
+                };
+            }
+
+            try {
+                const saved = await savePaymentRecord(paymentObj);
+                const normalizedSaved = {
+                    id: saved.id,
+                    project_id: saved.project_id || activePaymentProjectId,
+                    milestone_id: saved.milestone_id,
+                    title: saved.title || paymentObj.title,
+                    amount: Number(saved.amount) || Number(paymentObj.amount) || 0,
+                    due_date: saved.due_date ? String(saved.due_date).split('T')[0] : paymentObj.due_date,
+                    paid_date: saved.paid_date ? String(saved.paid_date).split('T')[0] : paymentObj.paid_date,
+                    status: saved.status || paymentObj.status,
+                    notes: saved.notes || paymentObj.notes || '',
+                    schedule_ref: saved.schedule_ref || paymentObj.schedule_ref || '',
+                    timeline_months: saved.timeline_months || paymentObj.timeline_months || '',
+                    timeline_start: saved.timeline_start || paymentObj.timeline_start || '',
+                    timeline_end: saved.timeline_end || paymentObj.timeline_end || '',
+                    percent_value: (saved.percent_value !== null && saved.percent_value !== undefined && saved.percent_value !== '' && !isNaN(saved.percent_value)) ? Number(saved.percent_value) : null,
+                    payment_conditions: saved.payment_conditions || paymentObj.payment_conditions || ''
+                };
+                const existingIndex = projectPayments.findIndex(p => String(p.id) === String(normalizedSaved.id));
+                if (existingIndex >= 0) projectPayments[existingIndex] = normalizedSaved;
+                else projectPayments.push(normalizedSaved);
+                const storageKey = 'project_payments_' + activePaymentProjectId;
+                localStorage.setItem(storageKey, JSON.stringify(projectPayments));
+                closePaymentModal();
+                refreshPaymentsUI();
+            } catch (error) {
+                console.error('Save payment error:', error);
+                alert(`Could not save payment to Supabase: ${error.message || error}`);
+            }
+        }
+
+        async function deletePayment(paymentId) {
+            if (confirm('Are you sure you want to delete this payment?')) {
+                try {
+                    await deletePaymentRecord(paymentId);
+                    refreshPaymentsUI();
+                } catch (error) {
+                    console.error('Delete payment error:', error);
+                    alert(`Could not delete payment from Supabase: ${error.message || error}`);
+                }
+            }
+        }
+
+
+    </script>
+</body>
+
+
+</html>

@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Profile - Project Management</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <!-- Supabase JS SDK & Central Auth Guard -->
+    <script src="supabase.js"></script>
+    <script src="/api/public-config"></script>
+    <script src="config.js"></script>
+    <script src="auth-guard.js"></script>
+    <style>
+        :root {
+            --sidebar-bg: #0c2d48;
+            --sidebar-hover: #145da0;
+            --sidebar-active: #0e86d4;
+            --sidebar-text: #b1d4e0;
+            --sidebar-text-active: #ffffff;
+            --bg: #f8fafc;
+            --surface: #ffffff;
+            --border: #e2e8f0;
+            --border-hover: #cbd5e1;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --primary: #0b5d73;
+            --primary-hover: #08495a;
+            --primary-soft: #e0f2fe;
+            --success: #16a34a;
+            --danger: #ef4444;
+            --radius-lg: 14px;
+            --radius-md: 10px;
+            --radius-sm: 8px;
+            --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.03);
+            --shadow-hover: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ── Sidebar ── */
+        aside.sidebar {
+            width: 260px;
+            background-color: var(--sidebar-bg);
+            color: var(--sidebar-text);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            flex-shrink: 0;
+            min-height: 100vh;
+            border-right: 1px solid rgba(255, 255, 255, 0.06);
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            overflow-y: auto;
+            z-index: 50;
+            transition: margin-left 0.25s ease, transform 0.25s ease;
+        }
+
+        aside.sidebar.closed {
+            margin-left: -260px;
+        }
+
+        .sidebar-edge-toggle {
+            position: fixed;
+            top: 22px;
+            left: 246px;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background-color: var(--sidebar-bg);
+            border: 1.5px solid rgba(255, 255, 255, 0.2);
+            color: var(--sidebar-text);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 60;
+            transition: left 0.25s ease, background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+        }
+
+        .sidebar-edge-toggle:hover {
+            background-color: var(--primary);
+            color: #ffffff;
+            border-color: var(--primary);
+        }
+
+        .sidebar-edge-toggle svg {
+            transition: transform 0.25s ease;
+        }
+
+        .sidebar-edge-toggle.closed {
+            left: 12px;
+            background-color: var(--sidebar-bg);
+            color: var(--sidebar-text);
+        }
+
+        .sidebar-edge-toggle.closed svg {
+            transform: rotate(180deg);
+        }
+
+        .sidebar-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.4);
+            z-index: 40;
+        }
+
+        .sidebar-top {
+            padding: 24px 20px 0;
+        }
+
+        .back-projects-link {
+            color: #93c5fd;
+            text-decoration: none;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 18px;
+            transition: color 0.15s;
+        }
+
+        .back-projects-link:hover {
+            color: #ffffff;
+        }
+
+        .sidebar-brand {
+            font-size: 16px;
+            font-weight: 700;
+            color: #ffffff;
+            margin-bottom: 24px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .nav-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .nav-item a {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 14px;
+            color: var(--sidebar-text);
+            text-decoration: none;
+            font-size: 13.5px;
+            font-weight: 500;
+            border-radius: var(--radius-sm);
+            transition: background-color 0.15s, color 0.15s;
+        }
+
+        .nav-item a svg {
+            width: 18px;
+            height: 18px;
+            flex-shrink: 0;
+            opacity: 0.8;
+        }
+
+        .nav-item a:hover {
+            color: #ffffff;
+            background-color: var(--sidebar-hover);
+        }
+
+        .nav-item.active a {
+            color: var(--sidebar-text-active);
+            background-color: var(--sidebar-active);
+            font-weight: 600;
+        }
+
+        .nav-item.active a svg {
+            opacity: 1;
+        }
+
+        .sidebar-bottom {
+            padding: 14px 16px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            margin-top: auto;
+        }
+
+        .sidebar-profile-btn {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 10px;
+            padding: 10px 12px;
+            cursor: pointer;
+            color: #fff;
+            text-decoration: none;
+            transition: all 0.2s;
+            text-align: left;
+        }
+
+        .sidebar-profile-btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+            border-color: rgba(255, 255, 255, 0.25);
+        }
+
+        .sidebar-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: #4f8ef7;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 15px;
+            color: #fff;
+            flex-shrink: 0;
+            overflow: hidden;
+        }
+
+        .sidebar-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 50%;
+        }
+
+        .sidebar-user-info {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .sidebar-user-name {
+            font-size: 13px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .sidebar-user-sub {
+            font-size: 10px;
+            color: #93c5fd;
+            font-weight: 600;
+        }
+
+        /* ── Main Content Area ── */
+        main.main-content {
+            flex: 1;
+            padding: 36px 48px 60px;
+            max-width: 1040px;
+            width: 100%;
+        }
+
+        .header-nav {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 24px;
+        }
+
+        .btn-back {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-muted);
+            text-decoration: none;
+            font-size: 13.5px;
+            font-weight: 600;
+            padding: 8px 14px;
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            transition: all 0.15s ease;
+        }
+
+        .btn-back:hover {
+            color: var(--text-main);
+            border-color: var(--border-hover);
+            background: #f1f5f9;
+        }
+
+        .page-header {
+            margin-bottom: 28px;
+        }
+
+        .page-title {
+            font-size: 26px;
+            font-weight: 800;
+            color: var(--text-main);
+            letter-spacing: -0.02em;
+            margin-bottom: 6px;
+        }
+
+        .page-subtitle {
+            font-size: 14px;
+            color: var(--text-muted);
+        }
+
+        /* ── Profile Hero Card ── */
+        .profile-hero-card {
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 28px 32px;
+            margin-bottom: 28px;
+            display: flex;
+            align-items: center;
+            gap: 28px;
+            box-shadow: var(--shadow-card);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .profile-hero-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 5px;
+            background: linear-gradient(90deg, #0b5d73, #145da0, #4f8ef7);
+        }
+
+        .avatar-uploader-container {
+            position: relative;
+            flex-shrink: 0;
+        }
+
+        .hero-avatar {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #4f8ef7, #1a56db);
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 40px;
+            font-weight: 800;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+            border: 4px solid #ffffff;
+            overflow: hidden;
+        }
+
+        .hero-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 50%;
+        }
+
+        .avatar-camera-btn {
+            position: absolute;
+            bottom: 2px;
+            right: 2px;
+            width: 32px;
+            height: 32px;
+            background: #0b5d73;
+            border: 2.5px solid #ffffff;
+            border-radius: 50%;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+            transition: all 0.2s ease;
+        }
+
+        .avatar-camera-btn:hover {
+            background: #145da0;
+            transform: scale(1.08);
+        }
+
+        .avatar-camera-btn svg {
+            width: 16px;
+            height: 16px;
+        }
+
+        .hero-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .hero-name {
+            font-size: 22px;
+            font-weight: 800;
+            color: var(--text-main);
+            margin-bottom: 4px;
+        }
+
+        .hero-email {
+            font-size: 14px;
+            color: var(--text-muted);
+            margin-bottom: 12px;
+        }
+
+        .hero-badges {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 20px;
+        }
+
+        .badge-role {
+            background: #e0f2fe;
+            color: #0369a1;
+            border: 1px solid #bae6fd;
+        }
+
+        .badge-status {
+            background: #dcfce7;
+            color: #15803d;
+            border: 1px solid #bbf7d0;
+        }
+
+        .hero-actions {
+            display: flex;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+
+        .btn-outline-sm {
+            padding: 8px 14px;
+            font-size: 13px;
+            font-weight: 600;
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            color: var(--text-main);
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .btn-outline-sm:hover {
+            background: #f8fafc;
+            border-color: var(--border-hover);
+        }
+
+        .btn-outline-sm.danger {
+            color: var(--danger);
+        }
+
+        .btn-outline-sm.danger:hover {
+            background: #fef2f2;
+            border-color: #fecaca;
+        }
+
+        /* ── Settings Grid ── */
+        .settings-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+        }
+
+        @media (max-width: 900px) {
+            .settings-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 28px;
+            box-shadow: var(--shadow-card);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .card-header-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: var(--radius-md);
+            background: #f0fdf4;
+            color: #16a34a;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .card-header-icon.blue {
+            background: #eff6ff;
+            color: #2563eb;
+        }
+
+        .card-header-icon.purple {
+            background: #f5f3ff;
+            color: #7c3aed;
+        }
+
+        .card-header-icon svg {
+            width: 20px;
+            height: 20px;
+        }
+
+        .card-title {
+            font-size: 17px;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .card-desc {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        /* Form elements */
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: #334155;
+            margin-bottom: 7px;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 10px 14px;
+            font-size: 14px;
+            border: 1.5px solid var(--border);
+            border-radius: var(--radius-md);
+            color: var(--text-main);
+            outline: none;
+            transition: all 0.15s ease;
+            background: #ffffff;
+            font-family: inherit;
+        }
+
+        .form-control:focus {
+            border-color: #0b5d73;
+            box-shadow: 0 0 0 3px rgba(11, 93, 115, 0.12);
+        }
+
+        .form-control:disabled {
+            background: #f8fafc;
+            color: #94a3b8;
+            cursor: not-allowed;
+            border-color: #e2e8f0;
+        }
+
+        .input-with-eye {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .input-with-eye .form-control {
+            padding-right: 44px;
+        }
+
+        .btn-eye {
+            position: absolute;
+            right: 12px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: #94a3b8;
+            padding: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: color 0.15s;
+        }
+
+        .btn-eye:hover {
+            color: var(--text-main);
+        }
+
+        .btn-eye svg {
+            width: 18px;
+            height: 18px;
+        }
+
+        .form-hint {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 6px;
+        }
+
+        .card-footer {
+            margin-top: auto;
+            padding-top: 16px;
+        }
+
+        .btn-primary {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            padding: 11px 18px;
+            font-size: 14px;
+            font-weight: 600;
+            color: #ffffff;
+            background: #0b5d73;
+            border: none;
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-hover);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        /* Alert notifications */
+        .alert-box {
+            display: none;
+            padding: 10px 14px;
+            border-radius: var(--radius-sm);
+            font-size: 13px;
+            font-weight: 500;
+            margin-bottom: 14px;
+        }
+
+        .alert-box.success {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #ecfdf5;
+            color: #065f46;
+            border: 1px solid #a7f3d0;
+        }
+
+        .alert-box.error {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #fef2f2;
+            color: #991b1b;
+            border: 1px solid #fecaca;
+        }
+
+        /* Full width bottom card */
+        .full-card {
+            grid-column: 1 / -1;
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px 28px;
+        }
+
+        .btn-logout-card {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 18px;
+            font-size: 13.5px;
+            font-weight: 600;
+            color: #dc2626;
+            background: #fef2f2;
+            border: 1px solid #fee2e2;
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .btn-logout-card:hover {
+            background: #fee2e2;
+            border-color: #fca5a5;
+        }
+
+        @media (max-width: 768px) {
+            aside.sidebar {
+                position: fixed;
+                left: 0;
+                top: 0;
+                bottom: 0;
+                transform: translateX(0);
+            }
+
+            aside.sidebar.closed {
+                transform: translateX(-100%);
+                margin-left: 0;
+            }
+
+            main.main-content {
+                padding: 24px 20px 40px;
+            }
+
+            .profile-hero-card {
+                flex-direction: column;
+                align-items: flex-start;
+                padding: 20px;
+            }
+
+            .hero-actions {
+                width: 100%;
+            }
+
+            .btn-outline-sm {
+                flex: 1;
+                text-align: center;
+            }
+
+            .full-card {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 16px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeSidebar()"></div>
+
+
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-top">
+            <a href="dashboard.html" class="back-projects-link">&larr; ALL PROJECTS</a>
+            <div class="sidebar-brand" id="sidebar-project-title">Project Manager</div>
+            <ul class="nav-list">
+                <li class="nav-item">
+                    <a href="project-dashboard.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                        </svg>
+                        Dashboard
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="project-details.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        Project Details
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="tasks.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                        </svg>
+                        Tasks
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="milestones.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9" />
+                        </svg>
+                        Milestones
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="timeline.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                        Timeline
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="add-diary-entry.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                        </svg>
+                        Diary Log
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="team-members.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                        </svg>
+                        Team Members
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="issues.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                        </svg>
+                        Issues
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="weekly-reports.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                        Weekly Reports
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="Project-report.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        Project Report
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="audit-log.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+                        </svg>
+                        Audit Log
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+
+        <div class="sidebar-bottom">
+            <a href="profile.html" class="sidebar-profile-btn" id="sidebar-profile-btn" title="View Profile">
+                <div class="sidebar-avatar" id="avatar-circle">U</div>
+                <div class="sidebar-user-info">
+                    <span class="sidebar-user-name" id="user-name-display">User</span>
+                    <span class="sidebar-user-sub">Active Profile &bull; Edit</span>
+                </div>
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="16" height="16" style="opacity: 0.6;">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                </svg>
+            </a>
+        </div>
+    </aside>
+
+
+    <button class="sidebar-edge-toggle" id="sidebarEdgeToggle" onclick="toggleSidebar()" title="Toggle Sidebar"
+        type="button" aria-label="Toggle Sidebar">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="15" height="15">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7" />
+        </svg>
+    </button>
+
+
+    <main class="main-content">
+        <div class="header-nav">
+            <a href="javascript:history.back()" class="btn-back">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="16" height="16">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                </svg>
+                <span>Back</span>
+            </a>
+        </div>
+
+        <div class="page-header">
+            <h1 class="page-title">User Profile</h1>
+            <p class="page-subtitle">Manage your personal information, profile picture, and security settings.</p>
+        </div>
+
+
+        <div class="profile-hero-card">
+            <div class="avatar-uploader-container">
+                <div class="hero-avatar" id="hero-avatar-display">U</div>
+                <label for="profile-file-input" class="avatar-camera-btn" title="Change photo">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M15 13a3 3 0 11-6 0 3 3 0 016 0" />
+                    </svg>
+                </label>
+                <input type="file" id="profile-file-input" accept="image/*" style="display:none;"
+                    onchange="handlePhotoUpload(event)">
+            </div>
+
+            <div class="hero-info">
+                <h2 class="hero-name" id="hero-name-display">Loading...</h2>
+                <p class="hero-email" id="hero-email-display">user@example.com</p>
+                <div class="hero-badges">
+                    <span class="badge badge-role" id="hero-role-badge">Member</span>
+                    <span class="badge badge-status">Active Account</span>
+                </div>
+            </div>
+
+            <div class="hero-actions">
+                <button type="button" class="btn-outline-sm"
+                    onclick="document.getElementById('profile-file-input').click()">
+                    Change Photo
+                </button>
+                <button type="button" class="btn-outline-sm danger" id="btn-remove-photo" onclick="handleRemovePhoto()"
+                    style="display:none;">
+                    Remove
+                </button>
+            </div>
+        </div>
+
+
+        <div class="settings-grid">
+
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-header-icon blue">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 class="card-title">Personal Information</h3>
+                        <p class="card-desc">Update your display name across all projects</p>
+                    </div>
+                </div>
+
+                <div id="profile-info-alert" class="alert-box"></div>
+
+                <form id="profile-info-form" onsubmit="handleSaveProfile(event)">
+                    <div class="form-group">
+                        <label for="input-display-name">Display Name *</label>
+                        <input type="text" id="input-display-name" class="form-control"
+                            placeholder="Enter your full name" required>
+                        <p class="form-hint">This name will be displayed in projects, tasks, and audit logs.</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="input-email">Email Address</label>
+                        <input type="email" id="input-email" class="form-control" disabled>
+                        <p class="form-hint">Email address is managed by your sign-in credentials.</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="input-role">Assigned Role</label>
+                        <input type="text" id="input-role" class="form-control" disabled>
+                    </div>
+
+                    <div class="card-footer">
+                        <button type="submit" class="btn-primary" id="btn-save-profile">
+                            <span>Save Changes</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-header-icon">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 class="card-title">Security & Password</h3>
+                        <p class="card-desc">Keep your account safe with a strong password</p>
+                    </div>
+                </div>
+
+                <div id="password-alert" class="alert-box"></div>
+
+                <form id="password-form" onsubmit="handleSavePassword(event)">
+                    <div class="form-group">
+                        <label for="input-new-password">New Password *</label>
+                        <div class="input-with-eye">
+                            <input type="password" id="input-new-password" class="form-control"
+                                placeholder="At least 6 characters" minlength="6" required>
+                            <button type="button" class="btn-eye"
+                                onclick="togglePasswordVisibility('input-new-password', this)">
+                                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M15 12a3 3 0 11-6 0 3 3 0 016 0m-3-7a9 9 0 019 9 9 9 0 01-9 9 9 9 0 01-9-9 9 9 0 019-9z" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="input-confirm-password">Confirm New Password *</label>
+                        <div class="input-with-eye">
+                            <input type="password" id="input-confirm-password" class="form-control"
+                                placeholder="Re-enter your new password" minlength="6" required>
+                            <button type="button" class="btn-eye"
+                                onclick="togglePasswordVisibility('input-confirm-password', this)">
+                                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M15 12a3 3 0 11-6 0 3 3 0 016 0m-3-7a9 9 0 019 9 9 9 0 01-9 9 9 9 0 01-9-9 9 9 0 019-9z" />
+                                </svg>
+                            </button>
+                        </div>
+                        <p class="form-hint">Password must contain at least 6 characters.</p>
+                    </div>
+
+                    <div class="card-footer">
+                        <button type="submit" class="btn-primary" id="btn-save-password">
+                            <span>Update Password</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+
+            <div class="card full-card">
+                <div>
+                    <h3 class="card-title" style="margin-bottom: 4px;">Account Session</h3>
+                    <p class="card-desc">Sign out of this computer when you have finished your work.</p>
+                </div>
+                <button type="button" class="btn-logout-card" onclick="handleLogoutClick()">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="18" height="18">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                    </svg>
+                    <span>Sign Out</span>
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        var currentUserId = null;
+
+
+        function toggleSidebar() {
+            var sidebar = document.getElementById('sidebar');
+            var edgeBtn = document.getElementById('sidebarEdgeToggle');
+            var backdrop = document.getElementById('sidebarBackdrop');
+            var isClosed = sidebar.classList.toggle('closed');
+            if (edgeBtn) {
+                edgeBtn.classList.toggle('closed', isClosed);
+                edgeBtn.setAttribute('title', isClosed ? 'Open Sidebar' : 'Collapse Sidebar');
+            }
+            if (backdrop && window.innerWidth <= 768) {
+                backdrop.classList.toggle('active', !isClosed);
+            }
+            localStorage.setItem('sidebar_closed', isClosed ? 'true' : 'false');
+        }
+
+        function closeSidebar() {
+            var sidebar = document.getElementById('sidebar');
+            var edgeBtn = document.getElementById('sidebarEdgeToggle');
+            var backdrop = document.getElementById('sidebarBackdrop');
+            if (sidebar) sidebar.classList.add('closed');
+            if (edgeBtn) {
+                edgeBtn.classList.add('closed');
+                edgeBtn.setAttribute('title', 'Open Sidebar');
+            }
+            if (backdrop) backdrop.classList.remove('active');
+            localStorage.setItem('sidebar_closed', 'true');
+        }
+
+        (function initSidebar() {
+            var isClosed = localStorage.getItem('sidebar_closed') === 'true';
+            if (isClosed && window.innerWidth > 768) {
+                closeSidebar();
+            }
+
+            try {
+                var activeProj = JSON.parse(localStorage.getItem('active_project') || '{}');
+                var projectName = activeProj.title || activeProj.name || activeProj.project_name || localStorage.getItem('current_project_name');
+                if (projectName) {
+                    var el = document.getElementById('sidebar-project-title');
+                    if (el) el.textContent = projectName;
+                }
+            } catch (e) { }
+        })();
+
+
+        function togglePasswordVisibility(inputId, btn) {
+            var input = document.getElementById(inputId);
+            if (!input) return;
+            if (input.type === 'password') {
+                input.type = 'text';
+                btn.innerHTML = '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="18" height="18"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18"/></svg>';
+            } else {
+                input.type = 'password';
+                btn.innerHTML = '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="18" height="18"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0m-3-7a9 9 0 019 9 9 9 0 01-9 9 9 9 0 01-9-9 9 9 0 019-9z"/></svg>';
+            }
+        }
+
+
+        function showAlert(elemId, message, type) {
+            var el = document.getElementById(elemId);
+            if (!el) return;
+            el.className = 'alert-box ' + type;
+            el.textContent = message;
+            el.style.display = 'block';
+            setTimeout(function () {
+                el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }, 50);
+        }
+
+        function clearAlert(elemId) {
+            var el = document.getElementById(elemId);
+            if (el) {
+                el.style.display = 'none';
+                el.textContent = '';
+            }
+        }
+
+
+        async function loadProfile() {
+            if (window.authReady) {
+                try { await window.authReady; } catch (e) { return; }
+            }
+            try {
+                var db = window.db;
+                if (!db) {
+                    console.warn('[Profile] Supabase client not initialized yet.');
+                    return;
+                }
+                var authRes = await db.auth.getUser();
+                var user = authRes.data && authRes.data.user;
+                if (!user) {
+                    console.warn('[Profile] No user logged in.');
+                    return;
+                }
+
+                currentUserId = user.id;
+
+
+                var profileRow = null;
+                try {
+                    var r = await db.from('profiles').select('*').eq('user_id', user.id).maybeSingle();
+                    if (r && r.data) profileRow = r.data;
+                } catch (e) { }
+
+                var name = (profileRow && profileRow.full_name) ||
+                    (user.user_metadata && (user.user_metadata.display_name || user.user_metadata.full_name)) ||
+                    (user.email ? user.email.split('@')[0] : 'User');
+                var role = (profileRow && profileRow.role) ||
+                    (user.user_metadata && user.user_metadata.role) ||
+                    'TEAM_MEMBER';
+                var email = user.email || (profileRow && profileRow.email) || '';
+
+
+                document.getElementById('input-display-name').value = name;
+                document.getElementById('input-email').value = email;
+                document.getElementById('input-role').value = role.replace(/_/g, ' ');
+
+
+                document.getElementById('hero-name-display').textContent = name;
+                document.getElementById('hero-email-display').textContent = email;
+                document.getElementById('hero-role-badge').textContent = role.replace(/_/g, ' ');
+
+
+                var sideNameEl = document.getElementById('user-name-display');
+                if (sideNameEl) sideNameEl.textContent = name;
+
+
+
+
+
+                var cloudAvatar = (user.user_metadata && (user.user_metadata.avatar_url || user.user_metadata.picture)) || null;
+                renderAvatar(user.id, name, cloudAvatar);
+
+            } catch (err) {
+                console.error('[Profile] Error loading profile:', err);
+            } finally {
+                if (typeof window.revealPage === 'function') {
+                    window.revealPage();
+                }
+            }
+        }
+
+
+        function compressImage(file, maxWidth, maxHeight, quality) {
+            return new Promise(function (resolve, reject) {
+                var reader = new FileReader();
+                reader.onerror = reject;
+                reader.onload = function (e) {
+                    var img = new Image();
+                    img.onerror = reject;
+                    img.onload = function () {
+                        var width = img.width;
+                        var height = img.height;
+
+                        var minDim = Math.min(width, height);
+                        var startX = (width - minDim) / 2;
+                        var startY = (height - minDim) / 2;
+
+                        var targetSize = Math.min(maxWidth || 160, minDim);
+                        var canvas = document.createElement('canvas');
+                        canvas.width = targetSize;
+                        canvas.height = targetSize;
+                        var ctx = canvas.getContext('2d');
+
+                        ctx.imageSmoothingEnabled = true;
+                        ctx.imageSmoothingQuality = 'high';
+
+                        ctx.drawImage(img, startX, startY, minDim, minDim, 0, 0, targetSize, targetSize);
+                        var compressedDataUrl = canvas.toDataURL('image/jpeg', quality || 0.85);
+                        resolve(compressedDataUrl);
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function renderAvatar(userId, name, cloudAvatar) {
+            var savedPic = userId ? localStorage.getItem('profile_pic_' + userId) : null;
+            if (!savedPic && cloudAvatar) {
+                savedPic = cloudAvatar;
+                if (userId) {
+                    try { localStorage.setItem('profile_pic_' + userId, cloudAvatar); } catch (e) { }
+                }
+            }
+            var heroAvatar = document.getElementById('hero-avatar-display');
+            var sideAvatar = document.getElementById('avatar-circle');
+            var removeBtn = document.getElementById('btn-remove-photo');
+
+            if (savedPic) {
+                var imgTag = '<img src="' + savedPic + '" alt="Avatar" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">';
+                if (heroAvatar) heroAvatar.innerHTML = imgTag;
+                if (sideAvatar) sideAvatar.innerHTML = imgTag;
+                if (removeBtn) removeBtn.style.display = 'inline-block';
+            } else {
+                var initial = (name || 'U').charAt(0).toUpperCase();
+                if (heroAvatar) heroAvatar.textContent = initial;
+                if (sideAvatar) sideAvatar.textContent = initial;
+                if (removeBtn) removeBtn.style.display = 'none';
+            }
+        }
+
+        // ── Photo Upload ──
+        async function handlePhotoUpload(event) {
+            var file = event.target.files && event.target.files[0];
+            if (!file) return;
+
+            if (!file.type.startsWith('image/')) {
+                showAlert('profile-info-alert', 'Please upload a valid image file (PNG, JPG, WebP).', 'error');
+                return;
+            }
+
+            try {
+
+                var dataUrl = await compressImage(file, 160, 160, 0.85);
+
+
+                if (currentUserId) {
+                    try {
+                        localStorage.setItem('profile_pic_' + currentUserId, dataUrl);
+                    } catch (storageErr) {
+                        console.warn('[Profile] LocalStorage quota note:', storageErr);
+                    }
+                }
+
+
+                var heroAvatar = document.getElementById('hero-avatar-display');
+                var sideAvatar = document.getElementById('avatar-circle');
+                var removeBtn = document.getElementById('btn-remove-photo');
+
+                var imgTag = '<img src="' + dataUrl + '" alt="Avatar" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">';
+                if (heroAvatar) heroAvatar.innerHTML = imgTag;
+                if (sideAvatar) sideAvatar.innerHTML = imgTag;
+                if (removeBtn) removeBtn.style.display = 'inline-block';
+
+                if (window.db) {
+                    var { error } = await window.db.auth.updateUser({
+                        data: {
+                            avatar_url: dataUrl,
+                            picture: dataUrl
+                        }
+                    });
+                    if (error) {
+                        console.warn('[Profile] Cloud avatar sync warning:', error.message);
+                    }
+                }
+
+                showAlert('profile-info-alert', 'Profile picture updated and synced successfully!', 'success');
+            } catch (err) {
+                console.error('[Profile] Upload error:', err);
+                showAlert('profile-info-alert', 'Failed to process image: ' + (err.message || err), 'error');
+            } finally {
+                event.target.value = '';
+            }
+        }
+
+        async function handleRemovePhoto() {
+            if (currentUserId) {
+                try {
+                    localStorage.removeItem('profile_pic_' + currentUserId);
+                } catch (e) { }
+            }
+
+
+            if (window.db) {
+                try {
+                    await window.db.auth.updateUser({
+                        data: {
+                            avatar_url: null,
+                            picture: null
+                        }
+                    });
+                } catch (err) {
+                    console.warn('[Profile] Cloud photo removal note:', err);
+                }
+            }
+
+            var name = document.getElementById('input-display-name').value || 'User';
+            renderAvatar(currentUserId, name);
+            showAlert('profile-info-alert', 'Profile photo removed.', 'success');
+        }
+
+        async function handleSaveProfile(e) {
+            e.preventDefault();
+            clearAlert('profile-info-alert');
+
+            var newName = document.getElementById('input-display-name').value.trim();
+            if (!newName) {
+                showAlert('profile-info-alert', 'Display name cannot be empty.', 'error');
+                return;
+            }
+
+            var btn = document.getElementById('btn-save-profile');
+            btn.disabled = true;
+            btn.innerHTML = '<span>Saving...</span>';
+
+            try {
+                var db = window.db;
+                if (!db) throw new Error('Database connection not available.');
+
+
+                var authUpdate = await db.auth.updateUser({
+                    data: { display_name: newName, full_name: newName }
+                });
+                if (authUpdate.error) throw authUpdate.error;
+
+
+                if (currentUserId) {
+                    await db.from('profiles').update({ full_name: newName }).eq('user_id', currentUserId);
+                    try { sessionStorage.removeItem('vp_' + currentUserId); } catch (err) { }
+                }
+
+
+                document.getElementById('hero-name-display').textContent = newName;
+                var sideNameEl = document.getElementById('user-name-display');
+                if (sideNameEl) sideNameEl.textContent = newName;
+
+
+                if (!localStorage.getItem('profile_pic_' + currentUserId)) {
+                    renderAvatar(currentUserId, newName);
+                }
+
+                showAlert('profile-info-alert', 'Profile information updated successfully!', 'success');
+            } catch (err) {
+                console.error('[Profile] Save error:', err);
+                showAlert('profile-info-alert', err.message || 'Failed to update profile.', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<span>Save Changes</span>';
+            }
+        }
+
+
+        async function handleSavePassword(e) {
+            e.preventDefault();
+            clearAlert('password-alert');
+
+            var newPassword = document.getElementById('input-new-password').value;
+            var confirmPassword = document.getElementById('input-confirm-password').value;
+
+            if (!newPassword || newPassword.length < 6) {
+                showAlert('password-alert', 'Password must be at least 6 characters.', 'error');
+                return;
+            }
+
+            if (newPassword !== confirmPassword) {
+                showAlert('password-alert', 'Passwords do not match. Please verify both inputs.', 'error');
+                return;
+            }
+
+            var btn = document.getElementById('btn-save-password');
+            btn.disabled = true;
+            btn.innerHTML = '<span>Updating...</span>';
+
+            try {
+                var db = window.db;
+                if (!db) throw new Error('Database connection not available.');
+
+                var res = await db.auth.updateUser({ password: newPassword });
+                if (res.error) throw res.error;
+
+                showAlert('password-alert', 'Password updated successfully!', 'success');
+                document.getElementById('input-new-password').value = '';
+                document.getElementById('input-confirm-password').value = '';
+            } catch (err) {
+                console.error('[Profile] Password update error:', err);
+                showAlert('password-alert', err.message || 'Failed to update password.', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<span>Update Password</span>';
+            }
+        }
+
+
+        async function handleLogoutClick() {
+            if (confirm('Are you sure you want to sign out?')) {
+                if (typeof window.handleLogout === 'function') {
+                    await window.handleLogout();
+                } else if (window.db) {
+                    await window.db.auth.signOut();
+                    window.location.href = 'index.html';
+                } else {
+                    window.location.href = 'index.html';
+                }
+            }
+        }
+
+
+        document.addEventListener('DOMContentLoaded', function () {
+            loadProfile();
+        });
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,2426 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project Report - Project Management</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <script src="supabase.js"></script>
+    <script src="/api/public-config"></script>
+    <script src="config.js"></script>
+    <script src="auth-guard.js"></script>
+    <style>
+        :root {
+            --sidebar-bg: #0c2d48;
+            --sidebar-hover: #145da0;
+            --sidebar-active: #0e86d4;
+            --sidebar-text: #b1d4e0;
+            --sidebar-text-active: #ffffff;
+            --bg: #f8fafc;
+            --surface: #ffffff;
+            --border: #e2e8f0;
+            --border-light: #f1f5f9;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --primary: #0b5d73;
+            --primary-hover: #084758;
+            --radius-lg: 14px;
+            --radius-md: 10px;
+            --radius-sm: 6px;
+            --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02);
+            --shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.05);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Sidebar */
+        aside.sidebar {
+            width: 260px;
+            background-color: var(--sidebar-bg);
+            color: var(--sidebar-text);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            flex-shrink: 0;
+            min-height: 100vh;
+            border-right: 1px solid rgba(255, 255, 255, 0.06);
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            overflow-y: auto;
+            transition: margin-left 0.25s ease, transform 0.25s ease;
+        }
+
+        aside.sidebar.closed {
+            margin-left: -260px;
+        }
+
+        .sidebar-edge-toggle {
+            position: fixed;
+            top: 22px;
+            left: 246px;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background-color: var(--sidebar-bg);
+            border: 1.5px solid rgba(255, 255, 255, 0.2);
+            color: var(--sidebar-text);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 60;
+            transition: left 0.25s ease, background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+        }
+
+        .sidebar-edge-toggle:hover {
+            background-color: var(--primary);
+            color: #ffffff;
+            border-color: var(--primary);
+        }
+
+        .sidebar-edge-toggle svg {
+            transition: transform 0.25s ease;
+        }
+
+        .sidebar-edge-toggle.closed {
+            left: 12px;
+            background-color: #1e293b;
+            color: #ffffff;
+        }
+
+        .sidebar-edge-toggle.closed svg {
+            transform: rotate(180deg);
+        }
+
+        .sidebar-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background-color: rgba(15, 23, 42, 0.45);
+            backdrop-filter: blur(2px);
+            z-index: 45;
+        }
+
+        .sidebar-top {
+            padding: 24px 20px;
+        }
+
+        .back-projects-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: #64748b;
+            text-decoration: none;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            margin-bottom: 18px;
+            transition: color 0.15s ease;
+        }
+
+        .back-projects-link:hover {
+            color: #cbd5e1;
+        }
+
+        .sidebar-brand {
+            color: #ffffff;
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 28px;
+        }
+
+        .nav-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .nav-item a {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 14px;
+            color: var(--sidebar-text);
+            text-decoration: none;
+            font-size: 13.5px;
+            font-weight: 500;
+            border-radius: var(--radius-md);
+            transition: all 0.15s ease;
+        }
+
+        .nav-item a svg {
+            width: 18px;
+            height: 18px;
+            flex-shrink: 0;
+        }
+
+        .nav-item a:hover {
+            color: #ffffff;
+            background-color: var(--sidebar-hover);
+        }
+
+        .nav-item.active a {
+            color: var(--sidebar-text-active);
+            background-color: var(--sidebar-active);
+            font-weight: 600;
+        }
+
+        .sidebar-bottom {
+            padding: 18px 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.07);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            width: 100%;
+        }
+
+        .avatar {
+            width: 34px;
+            height: 34px;
+            background-color: #334155;
+            color: #fff;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 13px;
+        }
+
+        .user-name {
+            color: #f1f5f9;
+            font-size: 13px;
+            font-weight: 600;
+            flex: 1;
+        }
+
+        .btn-sidebar-logout {
+            background: transparent;
+            border: none;
+            color: #64748b;
+            cursor: pointer;
+            padding: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 6px;
+            transition: all 0.15s ease;
+        }
+
+        .btn-sidebar-logout:hover {
+            color: #ef4444;
+            background-color: rgba(239, 68, 68, 0.1);
+        }
+
+        .btn-sidebar-logout svg {
+            width: 18px;
+            height: 18px;
+        }
+
+        /* Main Content Container */
+        main.main-content {
+            flex: 1;
+            padding: 32px 48px 60px;
+            max-width: 1080px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        /* Top Blue/Teal Banner */
+        .report-banner {
+            background: linear-gradient(135deg, #0b5d73 0%, #0369a1 100%);
+            border-radius: var(--radius-lg);
+            padding: 24px 32px;
+            color: #ffffff;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 14px rgba(11, 93, 115, 0.2);
+            gap: 16px;
+        }
+
+        .report-banner-brand {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+        }
+
+        .report-banner-logo-badge {
+            background: #ffffff;
+            padding: 8px 14px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+            flex-shrink: 0;
+        }
+
+        .report-banner-logo-badge img {
+            height: 42px;
+            width: auto;
+            max-width: 140px;
+            object-fit: contain;
+            display: block;
+        }
+
+        .banner-info h1 {
+            font-size: 24px;
+            font-weight: 800;
+            letter-spacing: 0.02em;
+            margin-bottom: 4px;
+            text-transform: uppercase;
+        }
+
+        .banner-info p {
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.85);
+            font-weight: 500;
+        }
+
+        .banner-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .btn-banner-action {
+            background: rgba(255, 255, 255, 0.15);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: #ffffff;
+            border-radius: var(--radius-md);
+            padding: 9px 16px;
+            font-size: 13.5px;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: inherit;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s ease;
+            backdrop-filter: blur(4px);
+        }
+
+        .btn-banner-action:hover {
+            background: rgba(255, 255, 255, 0.28);
+            border-color: rgba(255, 255, 255, 0.5);
+            transform: translateY(-1px);
+        }
+
+        .btn-banner-action svg {
+            width: 16px;
+            height: 16px;
+        }
+
+        .banner-user-profile {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(255, 255, 255, 0.15);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            padding: 5px 12px 5px 6px;
+            border-radius: 9999px;
+            backdrop-filter: blur(4px);
+        }
+
+        .banner-user-profile .avatar {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: #0e86d4;
+            color: #ffffff;
+            font-weight: 700;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .banner-user-profile .user-name {
+            font-size: 13.5px;
+            font-weight: 600;
+            color: #ffffff;
+        }
+
+        .banner-user-profile .btn-banner-logout {
+            background: transparent;
+            border: none;
+            color: rgba(255, 255, 255, 0.85);
+            cursor: pointer;
+            padding: 4px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 6px;
+            margin-left: 4px;
+            transition: all 0.2s ease;
+        }
+
+        .banner-user-profile .btn-banner-logout:hover {
+            color: #ffffff;
+            background: rgba(255, 255, 255, 0.25);
+            transform: scale(1.08);
+        }
+
+        .banner-user-profile .btn-banner-logout svg {
+            width: 17px;
+            height: 17px;
+        }
+
+        /* Generic Report Card */
+        .report-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 24px 28px;
+            box-shadow: var(--shadow-card);
+        }
+
+        .card-header-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-bottom: 20px;
+        }
+
+        .card-header-title svg {
+            width: 19px;
+            height: 19px;
+            color: var(--primary);
+            flex-shrink: 0;
+        }
+
+        /* Project Information Card */
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 18px 48px;
+            margin-bottom: 22px;
+        }
+
+        .info-item {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .info-item .label {
+            font-size: 13px;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .info-item .val {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .overall-progress-sec {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .progress-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .progress-header .progress-label {
+            font-size: 13px;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .progress-header .progress-pct {
+            font-size: 14px;
+            font-weight: 800;
+            color: var(--text-main);
+        }
+
+        .progress-track {
+            width: 100%;
+            height: 10px;
+            background-color: #e2e8f0;
+            border-radius: 9999px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background-color: var(--primary);
+            border-radius: 9999px;
+            transition: width 0.4s ease;
+        }
+
+        /* 4 KPI Cards Grid */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 18px;
+        }
+
+        .kpi-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 20px 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            box-shadow: var(--shadow-card);
+            gap: 6px;
+            transition: transform 0.15s ease;
+        }
+
+        .kpi-card:hover {
+            transform: translateY(-2px);
+        }
+
+        .kpi-icon {
+            margin-bottom: 2px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .kpi-icon svg {
+            width: 20px;
+            height: 20px;
+        }
+
+        .kpi-card.blue .kpi-icon {
+            color: #0284c7;
+        }
+
+        .kpi-card.amber .kpi-icon {
+            color: #d97706;
+        }
+
+        .kpi-num {
+            font-size: 24px;
+            font-weight: 800;
+            color: var(--text-main);
+            line-height: 1.1;
+        }
+
+        .kpi-label {
+            font-size: 12.5px;
+            font-weight: 500;
+            color: var(--text-muted);
+        }
+
+        /* Task Summary Table */
+        .table-responsive {
+            width: 100%;
+            overflow-x: auto;
+        }
+
+        .task-table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+        }
+
+        .task-table th {
+            font-size: 12px;
+            color: var(--text-muted);
+            padding: 10px 14px;
+            font-weight: 600;
+            letter-spacing: 0.02em;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .task-table td {
+            font-size: 13.5px;
+            color: var(--text-main);
+            padding: 14px 14px;
+            border-bottom: 1px solid var(--border-light);
+            vertical-align: middle;
+        }
+
+        .task-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 3px 10px;
+            border-radius: 9999px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .status-badge.pending {
+            background-color: #f1f5f9;
+            color: #475569;
+        }
+
+        .status-badge.on-hold {
+            background-color: #fef3c7;
+            color: #b45309;
+        }
+
+        .status-badge.in-progress {
+            background-color: #e0f2fe;
+            color: #0369a1;
+        }
+
+        .status-badge.completed {
+            background-color: #dcfce7;
+            color: #15803d;
+        }
+
+        .status-badge.paid {
+            background-color: #dcfce7;
+            color: #15803d;
+        }
+
+        .status-badge.overdue {
+            background-color: #fee2e2;
+            color: #b91c1c;
+        }
+
+        .status-badge.pending {
+            background-color: #f1f5f9;
+            color: #475569;
+        }
+
+        .payment-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11.5px;
+            font-weight: 600;
+            padding: 3px 10px;
+            border-radius: 9999px;
+            border: 1px solid var(--border);
+            background: #ffffff;
+            color: var(--text-main);
+        }
+
+        .payment-chip.received {
+            background: #ecfdf5;
+            border-color: #a7f3d0;
+            color: #065f46;
+        }
+
+        .payment-chip.outstanding {
+            background: #fffbeb;
+            border-color: #fde68a;
+            color: #92400e;
+        }
+
+        .milestone-link-badge-report {
+            display: inline-block;
+            font-size: 11px;
+            color: #0369a1;
+            background: #e0f2fe;
+            padding: 1px 7px;
+            border-radius: 4px;
+            text-decoration: none;
+            margin-top: 3px;
+            font-weight: 500;
+        }
+
+        .payment-report-table th,
+        .payment-report-table td {
+            padding: 10px 12px;
+            vertical-align: middle;
+        }
+
+        /* Milestones Card */
+        .milestones-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .milestone-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 4px 0;
+        }
+
+        .milestone-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .milestone-icon {
+            width: 18px;
+            height: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            color: var(--text-muted);
+        }
+
+        .milestone-icon.check {
+            color: #10b981;
+            font-weight: bold;
+        }
+
+        .milestone-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .milestone-title.completed {
+            text-decoration: line-through;
+            color: #94a3b8;
+            font-weight: 500;
+        }
+
+        .milestone-date {
+            font-size: 13px;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        /* Team Members Card */
+        .team-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 16px;
+        }
+
+        .team-member-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 12px 14px;
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            transition: all 0.15s ease;
+        }
+
+        .team-member-item:hover {
+            border-color: #cbd5e1;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+        }
+
+        .team-member-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+            flex: 1;
+        }
+
+        .team-avatar {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            font-weight: 700;
+            background-color: #e0f2fe;
+            color: #0369a1;
+            flex-shrink: 0;
+        }
+
+        .team-avatar.avatar-green {
+            background-color: #dcfce7;
+            color: #15803d;
+        }
+
+        .team-avatar.avatar-purple {
+            background-color: #ede9fe;
+            color: #6d28d9;
+        }
+
+        .team-member-info {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+            flex: 1;
+        }
+
+        .team-member-name {
+            font-size: 13.5px;
+            font-weight: 700;
+            color: var(--text-main);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .team-member-role {
+            font-size: 12px;
+            color: var(--text-muted);
+            font-weight: 500;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .team-member-actions {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+
+        .btn-member-action {
+            background: transparent;
+            border: none;
+            padding: 6px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            color: var(--text-muted);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.15s ease;
+        }
+
+        .btn-member-action:hover.edit {
+            color: var(--primary);
+            background: rgba(11, 93, 115, 0.08);
+        }
+
+        .btn-member-action:hover.delete {
+            color: #ef4444;
+            background: rgba(239, 68, 68, 0.08);
+        }
+
+        .btn-add-member-report {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 14px;
+            font-size: 13px;
+            font-weight: 600;
+            border-radius: var(--radius-sm);
+            border: none;
+            cursor: pointer;
+            background: var(--primary);
+            color: #fff;
+            font-family: inherit;
+            transition: background-color 0.15s ease;
+        }
+
+        .btn-add-member-report:hover {
+            background: var(--primary-hover);
+        }
+
+        /* Modal Styles */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background-color: rgba(15, 23, 42, 0.5);
+            backdrop-filter: blur(4px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            padding: 20px;
+        }
+
+        .modal-overlay.open {
+            display: flex;
+        }
+
+        .modal-card {
+            background: var(--surface);
+            border-radius: var(--radius-lg);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 480px;
+            padding: 28px;
+            position: relative;
+            animation: modalFadeIn 0.18s ease-out;
+        }
+
+        @keyframes modalFadeIn {
+            from {
+                opacity: 0;
+                transform: scale(0.96);
+            }
+
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+
+        .modal-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .btn-modal-close {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 22px;
+            line-height: 1;
+            padding: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: var(--radius-sm);
+            transition: color 0.15s;
+        }
+
+        .btn-modal-close:hover {
+            color: var(--text-main);
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-main);
+            margin-bottom: 6px;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 10px 14px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            font-size: 13.5px;
+            color: var(--text-main);
+            background: #fff;
+            outline: none;
+            font-family: inherit;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+
+        .form-input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(11, 93, 115, 0.12);
+        }
+
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 24px;
+        }
+
+        .btn-modal-cancel {
+            padding: 9px 18px;
+            border: 1px solid var(--border);
+            background: #fff;
+            border-radius: var(--radius-sm);
+            font-size: 13.5px;
+            font-weight: 600;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .btn-modal-cancel:hover {
+            background: #f1f5f9;
+            color: var(--text-main);
+        }
+
+        .btn-modal-save {
+            padding: 9px 20px;
+            background: var(--primary);
+            color: #fff;
+            border: none;
+            border-radius: var(--radius-sm);
+            font-size: 13.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.15s ease;
+        }
+
+        .btn-modal-save:hover {
+            background: var(--primary-hover);
+        }
+
+        @media print {
+
+            .modal-overlay,
+            .btn-member-action,
+            .btn-add-member-report,
+            .report-bottom-bar,
+            .report-nav-link {
+                display: none !important;
+            }
+        }
+
+        /* Quick Action Bar at Bottom */
+        .report-bottom-bar {
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+            padding-top: 8px;
+        }
+
+        .btn-nav-action {
+            background: #ffffff;
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            padding: 10px 18px;
+            font-size: 13.5px;
+            font-weight: 600;
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            font-family: inherit;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: var(--shadow-card);
+            transition: all 0.15s ease;
+        }
+
+        .btn-nav-action:hover {
+            background: #f1f5f9;
+            border-color: #cbd5e1;
+        }
+
+        .btn-nav-action.primary {
+            background: var(--primary);
+            color: #ffffff;
+            border-color: var(--primary);
+        }
+
+        .btn-nav-action.primary:hover {
+            background: var(--primary-hover);
+        }
+
+        /* Print styles */
+        @media print {
+
+            aside.sidebar,
+            .banner-actions,
+            .report-bottom-bar {
+                display: none !important;
+            }
+
+            body {
+                background: #ffffff !important;
+            }
+
+            main.main-content {
+                max-width: 100% !important;
+                padding: 0 !important;
+            }
+
+            .report-card,
+            .report-banner {
+                box-shadow: none !important;
+                border: 1px solid #ccc !important;
+            }
+        }
+
+        /* Responsive Layout */
+        @media (max-width: 820px) {
+            body {
+                flex-direction: column;
+            }
+
+            aside.sidebar {
+                width: 100%;
+                height: auto;
+                min-height: unset;
+                position: relative;
+            }
+
+            main.main-content {
+                padding: 20px;
+            }
+
+            .kpi-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .info-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .team-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* ===== SIDEBAR PROFILE BUTTON ===== */
+        .sidebar-bottom {
+            padding: 12px 14px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            margin-top: auto;
+        }
+
+        .sidebar-profile-btn {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 10px 12px;
+            cursor: pointer;
+            color: #fff;
+            text-decoration: none;
+            transition: all 0.2s;
+            text-align: left;
+        }
+
+        .sidebar-profile-btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(255, 255, 255, 0.2);
+            color: #fff;
+        }
+
+        .sidebar-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: #4f8ef7;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 15px;
+            color: #fff;
+            flex-shrink: 0;
+            overflow: hidden;
+        }
+
+        .sidebar-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 50%;
+        }
+
+        .sidebar-user-info {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .sidebar-user-name {
+            font-size: 13px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: #fff;
+        }
+
+        .sidebar-user-sub {
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.55);
+        }
+
+        .sidebar-profile-arrow {
+            width: 14px;
+            height: 14px;
+            opacity: 0.5;
+            flex-shrink: 0;
+            color: #fff;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeSidebar()"></div>
+
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-top">
+            <a href="dashboard.html" class="back-projects-link">&larr; ALL PROJECTS</a>
+            <div class="sidebar-brand" id="sidebar-project-title">Project Manager</div>
+            <ul class="nav-list">
+                <li class="nav-item">
+                    <a href="project-dashboard.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                        </svg>
+                        Dashboard
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="project-details.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        Project Details
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="tasks.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                        </svg>
+                        Tasks
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="milestones.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9" />
+                        </svg>
+                        Milestones
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="timeline.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                        Timeline
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="add-diary-entry.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                        </svg>
+                        Diary Log
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="team-members.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                        </svg>
+                        Team Members
+                    </a>
+                </li>
+
+                <li class="nav-item">
+                    <a href="issues.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                        </svg>
+                        Issues
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="weekly-reports.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                        Weekly Reports
+                    </a>
+                </li>
+                <li class="nav-item active">
+                    <a href="Project-report.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        Project Report
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="audit-log.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+                        </svg>
+                        Audit Log
+                    </a>
+                </li>
+            </ul>
+        </div>
+        <!-- Sidebar Bottom: User Profile -->
+        <div class="sidebar-bottom">
+            <a href="profile.html" class="sidebar-profile-btn" id="sidebar-profile-btn" title="View Profile"
+                style="text-decoration:none;">
+                <div class="sidebar-avatar" id="avatar-circle">U</div>
+                <div class="sidebar-user-info">
+                    <span class="sidebar-user-name" id="user-name-display">User</span>
+                    <span class="sidebar-user-sub">View Profile</span>
+                </div>
+                <svg class="sidebar-profile-arrow" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                </svg>
+            </a>
+        </div>
+
+
+
+    </aside>
+    <button class="sidebar-edge-toggle" id="sidebarEdgeToggle" onclick="toggleSidebar()" title="Toggle Sidebar"
+        type="button" aria-label="Toggle Sidebar">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="15" height="15">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7" />
+        </svg>
+    </button>
+
+
+    <main class="main-content">
+
+        <section class="report-banner">
+            <div class="report-banner-brand">
+                <div class="report-banner-logo-badge">
+                    <img src="assets/itpss-logo.png" alt="ITPSS Logo" onerror="this.src='itpss-logo.png'">
+                </div>
+                <div class="banner-info">
+                    <h1 id="report-banner-title">PROJECT REPORT</h1>
+                </div>
+            </div>
+            <div class="banner-actions">
+                <button class="btn-banner-action" id="btn-print-banner" onclick="window.print()">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                    </svg>
+                    Print / Export
+                </button>
+                <div class="banner-user-profile">
+                    <div class="avatar" id="avatar-circle">U</div>
+                    <span class="user-name" id="user-name-display">User</span>
+                    <button class="btn-banner-logout" onclick="handleLogout()" title="Sign out" aria-label="Sign out">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+
+        <section class="report-card">
+            <div class="card-header-title">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                <span>Project Information</span>
+            </div>
+
+            <div class="info-grid">
+                <div class="info-item">
+                    <span class="label">Project:</span>
+                    <span class="val" id="report-project-name">—</span>
+                </div>
+                <div class="info-item">
+                    <span class="label">Manager:</span>
+                    <span class="val" id="report-project-manager">—</span>
+                </div>
+                <div class="info-item">
+                    <span class="label">Duration:</span>
+                    <span class="val" id="report-project-duration">—</span>
+                </div>
+                <div class="info-item">
+                    <span class="label">Status:</span>
+                    <span class="val" id="report-project-status">—</span>
+                </div>
+            </div>
+
+            <div class="overall-progress-sec">
+                <div class="progress-header">
+                    <span class="progress-label">Overall Progress</span>
+                    <span class="progress-pct" id="report-overall-pct">0%</span>
+                </div>
+                <div class="progress-track">
+                    <div class="progress-fill" id="report-progress-bar" style="width: 0%;"></div>
+                </div>
+            </div>
+        </section>
+
+
+        <section class="kpi-grid">
+            <div class="kpi-card blue">
+                <div class="kpi-icon">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                    </svg>
+                </div>
+                <div class="kpi-num" id="kpi-tasks-completed">0/2</div>
+                <div class="kpi-label">completed</div>
+            </div>
+
+            <div class="kpi-card blue">
+                <div class="kpi-icon">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                    </svg>
+                </div>
+                <div class="kpi-num" id="kpi-entries-count">2</div>
+                <div class="kpi-label">entries</div>
+            </div>
+
+            <div class="kpi-card amber">
+                <div class="kpi-icon">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                </div>
+                <div class="kpi-num" id="kpi-issues-resolved">1/2</div>
+                <div class="kpi-label">resolved</div>
+            </div>
+
+            <div class="kpi-card blue">
+                <div class="kpi-icon">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                    </svg>
+                </div>
+                <div class="kpi-num" id="kpi-team-count">0</div>
+                <div class="kpi-label">members</div>
+            </div>
+        </section>
+
+
+        <section class="report-card">
+            <div class="card-header-title"
+                style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+                    </svg>
+                    <span>Task Summary</span>
+                </div>
+                <a href="tasks.html"
+                    style="font-size: 12.5px; color: var(--primary); text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">
+                    Manage Tasks &rarr;
+                </a>
+            </div>
+
+            <div class="table-responsive">
+                <table class="task-table">
+                    <thead>
+                        <tr>
+                            <th>Task</th>
+                            <th>Assigned To</th>
+                            <th>Due Date</th>
+                            <th>Status</th>
+                            <th>Progress</th>
+                        </tr>
+                    </thead>
+                    <tbody id="task-table-body">
+
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+
+        <section class="report-card">
+            <div class="card-header-title"
+                style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9" />
+                    </svg>
+                    <span>Milestones</span>
+                </div>
+                <a href="milestones.html" class="report-nav-link"
+                    style="font-size: 12.5px; color: var(--primary); text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">
+                    Manage Milestones &rarr;
+                </a>
+            </div>
+
+            <ul class="milestones-list" id="report-milestones-list">
+
+            </ul>
+        </section>
+
+        <!-- Payment Milestones Section -->
+        <section class="report-card">
+            <div class="card-header-title"
+                style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" style="width: 20px; height: 20px;">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
+                    </svg>
+                    <span>Payment Milestone</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 16px;">
+                    <div id="payment-summary-chips"
+                        style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;"></div>
+                    <a href="milestones.html" class="report-nav-link"
+                        style="font-size: 12.5px; color: var(--primary); text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">
+                        Manage Payments &rarr;
+                    </a>
+                </div>
+            </div>
+
+            <div class="table-responsive" style="margin-top: 12px; overflow-x: auto;">
+                <table class="task-table payment-report-table">
+                    <thead>
+                        <tr style="background: #f8fafc;">
+                            <th style="width: 25%;">Milestone Description</th>
+                            <th style="width: 13%;">Schedule H. Ref.</th>
+                            <th style="width: 15%;">Timeline</th>
+                            <th style="width: 8%; text-align: center;">%</th>
+                            <th style="width: 14%; text-align: right;">Amount (BND)</th>
+                            <th style="width: 16%;">Payment Conditions &amp; Deliverables</th>
+                            <th style="width: 9%; text-align: center;">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="report-payments-body">
+                        <tr>
+                            <td colspan="7" style="text-align:center; padding: 24px; color: var(--text-muted);">Loading
+                                payment milestones...</td>
+                        </tr>
+                    </tbody>
+                    <tfoot id="report-payments-foot"
+                        style="font-weight: 700; background: #f8fafc; border-top: 2px solid var(--border);"></tfoot>
+                </table>
+            </div>
+        </section>
+
+
+        <section class="report-card">
+            <div class="card-header-title"
+                style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                    </svg>
+                    <span>Team Members</span>
+                    <span class="badge" id="report-team-badge"
+                        style="background:#e0f2fe; color:#0369a1; font-size:12px; font-weight:700; padding:2px 8px; border-radius:12px; margin-left:4px;">0</span>
+                </div>
+                <button type="button" class="btn-add-member-report" onclick="openMemberModal()">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                    </svg>
+                    + Add Member
+                </button>
+            </div>
+
+            <div class="team-grid" id="report-team-grid">
+
+            </div>
+        </section>
+
+
+        <div class="report-bottom-bar">
+            <button class="btn-nav-action" onclick="window.location.href='project-dashboard.html'">
+                &larr; Back to Dashboard
+            </button>
+            <button class="btn-nav-action primary" id="btn-print-bottom" onclick="window.print()">
+                Print Report
+            </button>
+        </div>
+
+
+        <div class="modal-overlay" id="memberModal" onclick="handleBackdropClick(event)">
+            <div class="modal-card">
+                <div class="modal-header">
+                    <h2 class="modal-title" id="modalTitle">Add Team Member</h2>
+                    <button class="btn-modal-close" onclick="closeMemberModal()" type="button"
+                        aria-label="Close">&times;</button>
+                </div>
+                <form id="memberForm" onsubmit="handleMemberSubmit(event)">
+                    <input type="hidden" id="memberId">
+                    <div class="form-group">
+                        <label class="form-label" for="memberName">Name *</label>
+                        <input class="form-input" type="text" id="memberName" required placeholder="e.g. John Doe">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="memberRole">Role / Designation *</label>
+                        <select class="form-input" id="memberRole" required>
+                            <option value="">-- Select Role --</option>
+                            <option value="Member">Member</option>
+                            <option value="Contractor">Contractor</option>
+                            <option value="Sub-contractor/Supplier/Vendor">Sub-contractor / Supplier / Vendor</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="memberEmail">Email</label>
+                        <input class="form-input" type="email" id="memberEmail" placeholder="e.g. john@example.com">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="memberPhone">Phone</label>
+                        <input class="form-input" type="tel" id="memberPhone" placeholder="e.g. +1 555-0192">
+                    </div>
+                    <div class="modal-actions">
+                        <button type="button" class="btn-modal-cancel" onclick="closeMemberModal()">Cancel</button>
+                        <button type="submit" class="btn-modal-save" id="btnSubmitMember">Save Member</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+
+
+
+    <script>
+        // Ensure db dynamically resolves to window.db
+        if (!('db' in window)) window.db = null;
+
+        let reportTeamMembers = [];
+        let reportTasks = [];
+        let reportMilestones = [];
+        let reportPayments = [];
+
+        function formatBND(val) {
+            return 'BND ' + Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+        }
+
+        function formatFullDate(str) {
+            if (!str) return '';
+            const dt = new Date(String(str).split('T')[0] + 'T00:00:00');
+            if (isNaN(dt.getTime())) return String(str);
+            return dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+        }
+
+        function formatTimelineRange(startStr, endStr) {
+            if (!startStr && !endStr) return '';
+            const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+            const one = (str) => {
+                if (!str) return '';
+                const dt = new Date(String(str).split('T')[0] + 'T00:00:00');
+                if (isNaN(dt.getTime())) return '';
+                return months[dt.getMonth()] + ' ' + dt.getFullYear();
+            };
+            const s = one(startStr);
+            const e = one(endStr);
+            if (s && e) {
+                if (s === e) return s;
+                const [sm, sy] = s.split(' ');
+                const [em, ey] = e.split(' ');
+                if (sy === ey) return sm + ' – ' + em + ' ' + ey;
+                return s + ' – ' + e;
+            }
+            return s || e || '';
+        }
+
+        function getEffectivePaymentStatus(payment) {
+            if (!payment) return 'Pending';
+            const statusUpper = String(payment.status || 'Pending').trim().toUpperCase();
+            if (statusUpper === 'PAID' || (payment.paid_date && String(payment.paid_date).trim() !== '')) {
+                return 'Paid';
+            }
+            if (payment.due_date) {
+                const todayStr = new Date().toISOString().split('T')[0];
+                const dueStr = String(payment.due_date).split('T')[0].trim();
+                if (dueStr && dueStr < todayStr) return 'Overdue';
+            }
+            return payment.status || 'Pending';
+        }
+
+        function renderReportPayments() {
+            const tbody = document.getElementById('report-payments-body');
+            const tfoot = document.getElementById('report-payments-foot');
+            const chipsContainer = document.getElementById('payment-summary-chips');
+            if (!tbody) return;
+
+            let totalBilled = 0;
+            let received = 0;
+            let outstanding = 0;
+            let totalPct = 0;
+
+            (reportPayments || []).forEach(p => {
+                const amt = Number(p.amount) || 0;
+                totalBilled += amt;
+                const effStatus = getEffectivePaymentStatus(p);
+                if (effStatus === 'Paid') {
+                    received += amt;
+                } else {
+                    outstanding += amt;
+                }
+                if (p.percent_value !== null && p.percent_value !== undefined && p.percent_value !== '' && !isNaN(p.percent_value)) {
+                    totalPct += Number(p.percent_value);
+                }
+            });
+
+            if (chipsContainer) {
+                chipsContainer.innerHTML = `
+                    <span class="payment-chip">Total Billed: <strong>${formatBND(totalBilled)}</strong></span>
+                    <span class="payment-chip received">Received: <strong>${formatBND(received)}</strong></span>
+                    <span class="payment-chip outstanding">Outstanding: <strong>${formatBND(outstanding)}</strong></span>
+                `;
+            }
+
+            if (!reportPayments || reportPayments.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding: 32px 16px; color: var(--text-muted);">No payment milestones recorded for this project yet.</td></tr>';
+                if (tfoot) tfoot.innerHTML = '';
+                return;
+            }
+
+            const milestoneMap = {};
+            (reportMilestones || []).forEach(m => {
+                const mId = String(m.milestone_id || m.id);
+                milestoneMap[mId] = m.milestone_name || m.title || '';
+            });
+
+            // Sort: earliest timeline_start / due_date, then schedule_ref, then id
+            const payments = reportPayments.slice().sort((a, b) => {
+                const da = a.timeline_start || a.due_date || '9999-99-99';
+                const db = b.timeline_start || b.due_date || '9999-99-99';
+                const cmp = String(da).localeCompare(String(db));
+                if (cmp !== 0) return cmp;
+                const refA = String(a.schedule_ref || '');
+                const refB = String(b.schedule_ref || '');
+                if (refA || refB) return refA.localeCompare(refB);
+                return String(a.id || '').localeCompare(String(b.id || ''));
+            });
+
+            let rowsHtml = '';
+            payments.forEach((p, idx) => {
+                const effStatus = getEffectivePaymentStatus(p);
+                const mKey = p.milestone_id != null ? String(p.milestone_id) : '';
+                const milestoneName = mKey ? (milestoneMap[mKey] || '') : '';
+                const amountFmt = formatBND(p.amount);
+                const timelineDisplay = p.timeline_months || formatTimelineRange(p.timeline_start, p.timeline_end) || formatFullDate(p.due_date) || '—';
+                const percentDisplay = (p.percent_value !== null && p.percent_value !== undefined && p.percent_value !== '' && !isNaN(p.percent_value))
+                    ? Number(p.percent_value).toFixed(1) + '%'
+                    : '—';
+
+                let paidSubtext = '';
+                if (effStatus === 'Paid' && p.paid_date) {
+                    paidSubtext = `<div style="font-size:11px; color: #64748b; margin-top: 2px;">paid ${escapeHtml(formatFullDate(p.paid_date))}</div>`;
+                } else if (effStatus === 'Overdue') {
+                    paidSubtext = `<div style="font-size:11px; color: #b91c1c; font-weight: 600; margin-top: 2px;">Overdue</div>`;
+                }
+
+                const statusClass = effStatus.toLowerCase();
+
+                rowsHtml += `<tr>
+                    <td style="padding: 10px 12px; font-size: 13px;">
+                        <div style="font-weight: 600; color: var(--text-main);">${idx + 1}. ${escapeHtml(p.title || 'Untitled Payment')}</div>
+                        ${milestoneName ? `<div><span class="milestone-link-badge-report" title="Linked Milestone">milestone: ${escapeHtml(milestoneName)}</span></div>` : ''}
+                    </td>
+                    <td style="padding: 10px 12px; font-size: 13px; color: var(--text-muted);">${escapeHtml(p.schedule_ref || '—')}</td>
+                    <td style="padding: 10px 12px; font-size: 13px; font-weight: 500;">
+                        <div>${escapeHtml(timelineDisplay)}</div>
+                        ${paidSubtext}
+                    </td>
+                    <td style="padding: 10px 12px; font-size: 13px; text-align: center; font-weight: 600;">${percentDisplay}</td>
+                    <td style="padding: 10px 12px; font-size: 13px; text-align: right; font-weight: 600;">${amountFmt}</td>
+                    <td style="padding: 10px 12px; font-size: 12.5px; color: var(--text-muted);">${escapeHtml(p.payment_conditions || p.notes || '—')}</td>
+                    <td style="padding: 10px 12px; text-align: center;">
+                        <span class="status-badge ${statusClass}">${effStatus}</span>
+                    </td>
+                </tr>`;
+            });
+
+            tbody.innerHTML = rowsHtml;
+
+            if (tfoot) {
+                const pctFormatted = totalPct > 0 ? (totalPct % 1 === 0 ? totalPct.toFixed(0) : totalPct.toFixed(1)) + '%' : '—';
+                tfoot.innerHTML = `
+                    <tr>
+                        <td colspan="3" style="padding: 12px; font-size: 13px; font-weight: 700;">TOTAL</td>
+                        <td style="padding: 12px; font-size: 13px; text-align: center; font-weight: 700;">${pctFormatted}</td>
+                        <td style="padding: 12px; font-size: 13px; text-align: right; font-weight: 700;">${formatBND(totalBilled)}</td>
+                        <td colspan="2" style="padding: 12px; font-size: 12px; color: var(--text-muted); font-weight: 500;">${payments.length} payment milestone${payments.length === 1 ? '' : 's'}</td>
+                    </tr>
+                `;
+            }
+        }
+
+        async function loadReportPayments(projectId) {
+            if (!projectId) {
+                reportPayments = [];
+                renderReportPayments();
+                return;
+            }
+
+            // 1. Try local cache first for instant rendering
+            try {
+                const cached = localStorage.getItem('project_payments_' + projectId);
+                if (cached) {
+                    reportPayments = JSON.parse(cached);
+                    renderReportPayments();
+                }
+            } catch (e) {
+                console.warn('Error reading cached payments:', e);
+            }
+
+            // 2. Query Supabase
+            if (db) {
+                try {
+                    const { data, error } = await db.from('payments')
+                        .select('*')
+                        .eq('project_id', projectId);
+                    if (!error && Array.isArray(data)) {
+                        reportPayments = data;
+                        localStorage.setItem('project_payments_' + projectId, JSON.stringify(data));
+                        renderReportPayments();
+                    } else if (error) {
+                        console.error('Supabase load payments error:', error);
+                    }
+                } catch (err) {
+                    console.error('Load report payments error:', err);
+                }
+            }
+        }
+
+        function normalizeReportMilestone(milestone) {
+            return {
+                ...milestone,
+                title: milestone.milestone_name || '',
+                date: milestone.due_date || ''
+            };
+        }
+
+        async function getCurrentUserId() {
+            if (!db) throw new Error('Supabase is not configured.');
+            const { data: { user }, error } = await db.auth.getUser();
+            if (error) throw error;
+            if (!user) throw new Error('Sign in before managing team members.');
+            return user.id;
+        }
+
+        function getActiveProjectId() {
+            try {
+                const project = JSON.parse(localStorage.getItem('active_project') || 'null');
+                if (!project) return null;
+                const projectId = Number(project.project_id || project.id);
+                return Number.isSafeInteger(projectId) && projectId > 0 ? projectId : null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        const AVATAR_COLORS = [
+            { bg: '#e0f2fe', color: '#0369a1' },
+            { bg: '#ede9fe', color: '#6d28d9' },
+            { bg: '#dcfce7', color: '#15803d' },
+            { bg: '#ffedd5', color: '#c2410c' },
+            { bg: '#fce7f3', color: '#be185d' }
+        ];
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str).replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+            }[tag] || tag));
+        }
+
+        function formatTaskDate(d) {
+            if (!d) return '—';
+            try {
+                const dateObj = new Date(d.includes('T') ? d : d + 'T00:00:00');
+                if (isNaN(dateObj.getTime())) return d;
+                return dateObj.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+            } catch (e) {
+                return d;
+            }
+        }
+
+        function formatMilestoneDate(d) {
+            if (!d) return '';
+            const match = d.match(/^(\d{1,2}\s+[A-Za-z]{3})/);
+            if (match) return match[1];
+            try {
+                const dt = new Date(d.includes('T') ? d : d + 'T00:00:00');
+                if (!isNaN(dt.getTime())) {
+                    return dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+                }
+            } catch (e) { }
+            return d;
+        }
+
+
+        function renderReportTeam() {
+            const grid = document.getElementById('report-team-grid');
+            const kpiCount = document.getElementById('kpi-team-count');
+            const badgeCount = document.getElementById('report-team-badge');
+
+            if (kpiCount) kpiCount.textContent = reportTeamMembers.length;
+            if (badgeCount) badgeCount.textContent = reportTeamMembers.length;
+
+            if (!grid) return;
+
+            if (reportTeamMembers.length === 0) {
+                grid.innerHTML = '<div style="grid-column: 1 / -1; text-align: center; color: var(--text-muted); padding: 32px 16px;">No team members added yet. Click "+ Add Member" above to add one.</div>';
+                return;
+            }
+
+            grid.innerHTML = reportTeamMembers.map((m, idx) => {
+                const color = AVATAR_COLORS[idx % AVATAR_COLORS.length];
+                const initial = m.name ? m.name.trim().charAt(0).toUpperCase() : '?';
+                return `
+                    <div class="team-member-item">
+                        <div class="team-member-left">
+                            <div class="team-avatar" style="background-color: ${color.bg}; color: ${color.color};">${initial}</div>
+                            <div class="team-member-info">
+                                <span class="team-member-name" title="${escapeHtml(m.name)}">${escapeHtml(m.name)}</span>
+                                <span class="team-member-role" title="${escapeHtml(m.role || 'Team Member')}">${escapeHtml(m.role || 'Team Member')}</span>
+                                ${m.email ? `<span style="font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${escapeHtml(m.email)}">${escapeHtml(m.email)}</span>` : ''}
+                            </div>
+                        </div>
+                        <div class="team-member-actions">
+                            <button class="btn-member-action edit" onclick="editMember('${m.id}')" title="Edit Member" type="button">
+                                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                            </button>
+                            <button class="btn-member-action delete" onclick="deleteMember('${m.id}')" title="Delete Member" type="button">
+                                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+
+        function renderReportTasks() {
+            const tbody = document.getElementById('task-table-body');
+            const kpiTasksCompleted = document.getElementById('kpi-tasks-completed');
+
+            const total = reportTasks.length;
+            const completed = reportTasks.filter(t => {
+                const s = (t.status || '').toLowerCase();
+                const p = parseInt(t.progress, 10);
+                return s === 'completed' || p === 100;
+            }).length;
+
+            if (kpiTasksCompleted) {
+                kpiTasksCompleted.textContent = `${completed}/${total}`;
+            }
+
+            if (!tbody) return;
+
+            if (reportTasks.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 32px 16px;">No tasks found. <a href="tasks.html" style="color: var(--primary); font-weight: 600;">Go to Tasks &rarr;</a></td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = reportTasks.map(t => {
+                const name = t.task_name || t.name || 'Untitled Task';
+                const assigned = t.assigned_name || (t.assigned_to ? `User #${t.assigned_to}` : 'Unassigned');
+                const due = formatTaskDate(t.due_date || t.due || t.target_date);
+                const status = ({
+                    TODO: 'Pending',
+                    IN_PROGRESS: 'In Progress',
+                    COMPLETED: 'Completed',
+                    BLOCKED: 'On Hold'
+                })[String(t.status || 'TODO').toUpperCase()] || t.status || 'Pending';
+                const progress = Math.min(100, Math.max(0, parseInt(t.progress, 10) || 0));
+
+                let badgeClass = 'pending';
+                const sLower = status.toLowerCase();
+                if (sLower === 'completed') badgeClass = 'completed';
+                else if (sLower === 'on hold' || sLower === 'on-hold') badgeClass = 'on-hold';
+                else if (sLower === 'in progress' || sLower === 'in-progress' || sLower === 'in_progress') badgeClass = 'in-progress';
+
+                return `
+                    <tr>
+                        <td style="font-weight: 600; color: var(--text-main); font-size: 13.5px;">${escapeHtml(name)}</td>
+                        <td style="color: var(--text-muted); font-size: 13px;">${escapeHtml(assigned)}</td>
+                        <td style="color: var(--text-muted); font-size: 13px;">${escapeHtml(due)}</td>
+                        <td><span class="status-badge ${badgeClass}">${escapeHtml(status)}</span></td>
+                        <td>
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <div style="flex: 1; min-width: 50px; max-width: 90px; height: 6px; background: #e2e8f0; border-radius: 9999px; overflow: hidden;">
+                                    <div style="width: ${progress}%; height: 100%; background: var(--primary); border-radius: 9999px;"></div>
+                                </div>
+                                <span style="font-size: 12px; font-weight: 600; color: var(--text-main);">${progress}%</span>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+
+        function renderReportMilestones() {
+            const list = document.getElementById('report-milestones-list');
+            if (!list) return;
+
+            if (reportMilestones.length === 0) {
+                list.innerHTML = '<li style="text-align: center; color: var(--text-muted); padding: 24px; list-style: none;">No milestones recorded yet. <a href="milestones.html" style="color: var(--primary); font-weight: 600;">Go to Milestones &rarr;</a></li>';
+                return;
+            }
+
+            list.innerHTML = reportMilestones.map(m => {
+                const isDone = (m.status || '').toLowerCase() === 'completed';
+                const dateStr = formatMilestoneDate(m.date);
+                return `
+                    <li class="milestone-row">
+                        <div class="milestone-left">
+                            <span class="milestone-icon ${isDone ? 'check' : ''}">${isDone ? '&#10003;' : '&#9675;'}</span>
+                            <span class="milestone-title ${isDone ? 'completed' : ''}">${escapeHtml(m.title)}</span>
+                        </div>
+                        <span class="milestone-date">${escapeHtml(dateStr)}</span>
+                    </li>
+                `;
+            }).join('');
+        }
+
+
+        function openMemberModal() {
+            document.getElementById('memberForm').reset();
+            document.getElementById('memberId').value = '';
+            document.getElementById('modalTitle').textContent = 'Add Team Member';
+            document.getElementById('btnSubmitMember').textContent = 'Add Member';
+            document.getElementById('memberModal').classList.add('open');
+            setTimeout(() => document.getElementById('memberName').focus(), 50);
+        }
+
+        function editMember(id) {
+            const member = reportTeamMembers.find(m => String(m.id) === String(id));
+            if (!member) return;
+
+            document.getElementById('memberId').value = member.id;
+            document.getElementById('memberName').value = member.name || '';
+            document.getElementById('memberRole').value = member.role || '';
+            document.getElementById('memberEmail').value = member.email || '';
+            document.getElementById('memberPhone').value = member.phone || '';
+
+            document.getElementById('modalTitle').textContent = 'Edit Team Member';
+            document.getElementById('btnSubmitMember').textContent = 'Save Changes';
+            document.getElementById('memberModal').classList.add('open');
+            setTimeout(() => document.getElementById('memberName').focus(), 50);
+        }
+
+        function closeMemberModal() {
+            document.getElementById('memberModal').classList.remove('open');
+        }
+
+        function handleBackdropClick(e) {
+            if (e.target.id === 'memberModal') {
+                closeMemberModal();
+            }
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeMemberModal();
+            }
+        });
+
+        async function deleteMember(id) {
+            if (!confirm('Are you sure you want to delete this team member?')) return;
+            if (!db) {
+                alert('Supabase is not configured. Team members cannot be deleted.');
+                return;
+            }
+            const projectId = getActiveProjectId();
+            if (!projectId) {
+                alert('No active project is selected. Choose a project before deleting a team member.');
+                return;
+            }
+            try {
+                let query = db
+                    .from('team_members')
+                    .delete()
+                    .eq('team_member_id', id);
+                if (projectId) query = query.eq('project_id', projectId);
+                const { data, error } = await query
+                    .select('team_member_id')
+                    .maybeSingle();
+                if (error) throw error;
+                if (!data) {
+                    throw new Error('No team member was deleted. Check that the member still exists and that your Supabase Row Level Security policy allows deletes.');
+                }
+            } catch (e) {
+                console.error('Supabase delete member error:', e);
+                alert('Could not delete team member: ' + (e.message || e));
+                return;
+            }
+            reportTeamMembers = reportTeamMembers.filter(m => String(m.id) !== String(id));
+            renderReportTeam();
+        }
+
+        async function handleMemberSubmit(e) {
+            e.preventDefault();
+            const id = document.getElementById('memberId').value;
+            const name = document.getElementById('memberName').value.trim();
+            const role = document.getElementById('memberRole').value.trim();
+            const email = document.getElementById('memberEmail').value.trim();
+            const phone = document.getElementById('memberPhone').value.trim();
+
+            if (!name) return;
+
+            const memberData = { name, role, email, phone };
+            const btn = document.getElementById('btnSubmitMember');
+            btn.disabled = true;
+
+            try {
+                if (!db) throw new Error('Supabase is not configured. Team members cannot be saved.');
+                const projectId = getActiveProjectId();
+                if (!projectId) throw new Error('No active project is selected. Choose a project before saving a team member.');
+                if (id) {
+                    const { data, error } = await db.from('team_members').update(memberData)
+                        .eq('team_member_id', id).eq('project_id', projectId)
+                        .select().single();
+                    if (error) throw error;
+                    const idx = reportTeamMembers.findIndex(m => String(m.id) === String(id));
+                    if (idx !== -1) reportTeamMembers[idx] = { ...data, id: data.team_member_id };
+                } else {
+                    const userId = await getCurrentUserId();
+                    const payload = { ...memberData, project_id: projectId };
+                    if (userId) payload.user_id = userId;
+                    const { data, error } = await db.from('team_members')
+                        .insert([payload])
+                        .select().single();
+                    if (error) throw error;
+                    reportTeamMembers.push({ ...data, id: data.team_member_id });
+                }
+                closeMemberModal();
+                renderReportTeam();
+            } catch (err) {
+                console.error('Error saving team member:', err);
+                alert('Could not save team member: ' + (err.message || err));
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        function handleLogout() {
+            if (confirm("Are you sure you want to sign out?")) {
+                localStorage.removeItem('active_project');
+                window.location.href = 'index.html';
+            }
+        }
+
+
+        async function loadReportMetrics() {
+            const projectId = getActiveProjectId();
+            const userId = await getCurrentUserId();
+            if (!projectId) throw new Error('No active cloud project is selected.');
+            const { count: diaryCount, error: diaryError } = await db.from('diary_logs')
+                .select('diary_id', { count: 'exact', head: true })
+                .eq('project_id', projectId);
+            if (diaryError) throw diaryError;
+            document.getElementById('kpi-entries-count').textContent = diaryCount || 0;
+
+            const { data: issuesList, error: issuesError } = await db.from('issues').select('status')
+                .eq('project_id', projectId);
+            if (issuesError) throw issuesError;
+            const resolved = (issuesList || []).filter(i => (i.status || '').toLowerCase() === 'resolved').length;
+            const issuesElem = document.getElementById('kpi-issues-resolved');
+            if (issuesElem) {
+                issuesElem.textContent = `${resolved}/${(issuesList || []).length}`;
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', async function () {
+            if (window.authReady) {
+                try { await window.authReady; } catch (e) { return; }
+            }
+
+            (function () {
+                try {
+                    const ap = localStorage.getItem('active_project');
+                    if (ap) {
+                        const proj = JSON.parse(ap);
+                        const brandEl = document.getElementById('sidebar-project-title');
+                        const title = proj.title || proj.project_name;
+                        if (brandEl && title) brandEl.textContent = title;
+                        const bannerEl = document.getElementById('report-banner-title');
+                        if (bannerEl && title) bannerEl.textContent = title.toUpperCase();
+                    }
+                } catch (e) { }
+            })();
+
+            // Sync user profile if available
+            try {
+                if (db) {
+                    const { data: { session } } = await db.auth.getSession();
+                    if (session && session.user) {
+                        const name = window.getUserDisplayName
+                            ? window.getUserDisplayName(session.user)
+                            : session.user.user_metadata?.full_name || session.user.user_metadata?.name || session.user.email?.split('@')[0] || 'User';
+                        const userNameDisplay = document.getElementById('user-name-display');
+                        const avatarCircle = document.getElementById('avatar-circle');
+                        if (userNameDisplay) userNameDisplay.textContent = name;
+                        // Only set text initials if there is no image inside avatarCircle
+                        if (avatarCircle && !avatarCircle.querySelector('img')) {
+                            avatarCircle.textContent = name.charAt(0).toUpperCase();
+                        }
+                    }
+                }
+            } catch (err) {
+                console.warn("Auth sync skipped", err);
+            }
+
+            let projectId = getActiveProjectId();
+            if (!projectId && db) {
+                try {
+                    const { data: firstProj } = await db.from('projects').select('*').order('project_id', { ascending: true }).limit(1).maybeSingle();
+                    if (firstProj) {
+                        const norm = {
+                            id: firstProj.project_id,
+                            project_id: firstProj.project_id,
+                            title: firstProj.project_name || 'Project',
+                            description: firstProj.description || '',
+                            status: firstProj.status || 'Planning',
+                            progress: Number(firstProj.progress) || 0
+                        };
+                        localStorage.setItem('active_project', JSON.stringify(norm));
+                        projectId = firstProj.project_id;
+                        const brandEl = document.getElementById('sidebar-project-title');
+                        if (brandEl && norm.title) brandEl.textContent = norm.title;
+                        const bannerEl = document.getElementById('report-banner-title');
+                        if (bannerEl && norm.title) bannerEl.textContent = norm.title.toUpperCase();
+                    }
+                } catch (e) { }
+            }
+
+            try {
+                if (!projectId) throw new Error('No active cloud project is selected.');
+                const userId = await getCurrentUserId();
+                const { data: project, error } = await db.from('projects').select('*')
+                    .eq('project_id', projectId).single();
+                if (error) throw error;
+                const projectName = project.project_name || 'Project';
+                document.getElementById('report-project-name').textContent = projectName;
+                const bannerEl = document.getElementById('report-banner-title');
+                if (bannerEl) bannerEl.textContent = projectName.toUpperCase();
+                const brandEl = document.getElementById('sidebar-project-title');
+                if (brandEl) brandEl.textContent = projectName;
+                let projectManagerName = '';
+                if (project.project_manager_auth_id) {
+                    const { data: projectManager, error: managerError } = await db.from('team_members')
+                        .select('name, email')
+                        .eq('project_id', projectId)
+                        .eq('user_id', project.project_manager_auth_id)
+                        .limit(1)
+                        .maybeSingle();
+                    if (managerError) throw managerError;
+                    projectManagerName = projectManager && (projectManager.name || projectManager.email) || '';
+                }
+                document.getElementById('report-project-manager').textContent =
+                    projectManagerName ||
+                    (project.project_manager_id ? `Legacy user #${project.project_manager_id}` :
+                        project.project_manager_auth_id ? 'Assigned project member' : '—');
+                document.getElementById('report-project-status').textContent = ({
+                    PLANNING: 'Planning',
+                    ONGOING: 'In Progress',
+                    ON_HOLD: 'On Hold',
+                    COMPLETED: 'Completed',
+                    CANCELLED: 'Cancelled'
+                })[project.status] || project.status || '—';
+                document.getElementById('report-project-duration').textContent =
+                    `${project.start_date || '—'} — ${project.end_date || '—'}`;
+                const pct = Math.min(100, Math.max(0, parseInt(project.progress, 10) || 0));
+                document.getElementById('report-overall-pct').textContent = pct + '%';
+                document.getElementById('report-progress-bar').style.width = pct + '%';
+            } catch (err) {
+                console.error('Load report project error:', err);
+            }
+            if (!projectId) {
+                document.getElementById('kpi-team-count').textContent = '0';
+                document.getElementById('report-team-grid').innerHTML =
+                    '<div style="grid-column: 1 / -1; text-align: center; color: var(--text-muted); padding: 32px 16px;">No active project is selected. Choose a project from the dashboard first.</div>';
+            } else if (!db) {
+                document.getElementById('kpi-team-count').textContent = '0';
+                document.getElementById('report-team-grid').innerHTML =
+                    '<div style="grid-column: 1 / -1; text-align: center; color: var(--text-muted); padding: 32px 16px;">Supabase is not configured. Team members could not be loaded.</div>';
+                console.error('Load team members error: Supabase is not configured.');
+            } else {
+                try {
+                    const { data, error } = await db.from('team_members').select('*')
+                        .eq('project_id', projectId)
+                        .order('team_member_id', { ascending: true });
+                    if (error) throw error;
+                    reportTeamMembers = (data || []).map(member => ({ ...member, id: member.team_member_id }));
+                    renderReportTeam();
+                } catch (err) {
+                    document.getElementById('kpi-team-count').textContent = '0';
+                    document.getElementById('report-team-grid').innerHTML =
+                        `<div style="grid-column: 1 / -1; text-align: center; color: var(--text-muted); padding: 32px 16px;">Could not load team members from Supabase: ${escapeHtml(err.message || 'Unknown error')}</div>`;
+                    console.error('Load team members error:', err);
+                }
+            }
+
+            reportTasks = [];
+            reportMilestones = [];
+            renderReportTasks();
+            renderReportMilestones();
+            try {
+                if (!projectId) throw new Error('No active cloud project is selected.');
+                const userId = await getCurrentUserId();
+                const [tasksResult, milestonesResult] = await Promise.all([
+                    db.from('tasks').select('*').eq('project_id', projectId).order('task_id', { ascending: false }),
+                    db.from('milestones').select('*').eq('project_id', projectId).order('milestone_id', { ascending: true })
+                ]);
+                if (tasksResult.error) throw tasksResult.error;
+                if (milestonesResult.error) throw milestonesResult.error;
+                reportTasks = tasksResult.data || [];
+                reportMilestones = (milestonesResult.data || []).map(normalizeReportMilestone);
+                renderReportTasks();
+                renderReportMilestones();
+                renderReportPayments();
+            } catch (err) {
+                console.error('Load project report data error:', err);
+            }
+
+            try {
+                await loadReportPayments(projectId);
+            } catch (err) {
+                console.error('Load report payments error:', err);
+            }
+
+            try {
+                await loadReportMetrics();
+            } catch (err) {
+                console.error('Load report metrics error:', err);
+            }
+        });
+
+        // Real-time synchronization across browser tabs for payments and active project
+        window.addEventListener('storage', (e) => {
+            const activeId = getActiveProjectId();
+            if (!activeId) return;
+            if (e.key === 'project_payments_' + activeId) {
+                try {
+                    reportPayments = JSON.parse(e.newValue || '[]');
+                    renderReportPayments();
+                } catch (err) {
+                    loadReportPayments(activeId);
+                }
+            } else if (e.key === 'active_project') {
+                window.location.reload();
+            }
+        });
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const edgeBtn = document.getElementById('sidebarEdgeToggle');
+            const backdrop = document.getElementById('sidebarBackdrop');
+            const isClosed = sidebar.classList.toggle('closed');
+            if (edgeBtn) {
+                edgeBtn.classList.toggle('closed', isClosed);
+                edgeBtn.setAttribute('title', isClosed ? 'Open Sidebar' : 'Collapse Sidebar');
+            }
+            if (backdrop) {
+                backdrop.classList.toggle('active', !isClosed && window.innerWidth <= 768);
+            }
+            localStorage.setItem('sidebar_closed', isClosed);
+        }
+
+        function closeSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const edgeBtn = document.getElementById('sidebarEdgeToggle');
+            const backdrop = document.getElementById('sidebarBackdrop');
+            if (sidebar) sidebar.classList.add('closed');
+            if (edgeBtn) {
+                edgeBtn.classList.add('closed');
+                edgeBtn.setAttribute('title', 'Open Sidebar');
+            }
+            if (backdrop) backdrop.classList.remove('active');
+            localStorage.setItem('sidebar_closed', 'true');
+        }
+
+        function openSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const edgeBtn = document.getElementById('sidebarEdgeToggle');
+            const backdrop = document.getElementById('sidebarBackdrop');
+            if (sidebar) sidebar.classList.remove('closed');
+            if (edgeBtn) {
+                edgeBtn.classList.remove('closed');
+                edgeBtn.setAttribute('title', 'Collapse Sidebar');
+            }
+            if (backdrop && window.innerWidth <= 768) backdrop.classList.add('active');
+            localStorage.setItem('sidebar_closed', 'false');
+        }
+
+        (function initSidebar() {
+
+            if (typeof window.revealPage === 'function') { window.revealPage(); }
+            const isClosed = localStorage.getItem('sidebar_closed') === 'true';
+            if (isClosed && window.innerWidth > 768) {
+                closeSidebar();
+            }
+        })();
+    </script>
+
+    <script>
+        // Role-based UI: hide Print buttons and change "Manage Tasks" to "View Tasks" for TEAM_MEMBER
+        (function applyReportRoleUI() {
+            function checkAndApply() {
+                var isPM = typeof window.isProjectManager === 'function' && window.isProjectManager();
+                // Print buttons: visible to PM/ADMIN only
+                var btnBanner = document.getElementById('btn-print-banner');
+                var btnBottom = document.getElementById('btn-print-bottom');
+                if (btnBanner) btnBanner.style.display = isPM ? '' : 'none';
+                if (btnBottom) btnBottom.style.display = isPM ? '' : 'none';
+                // "Manage Tasks →" vs "View Tasks →"
+                var links = document.querySelectorAll('a[href="tasks.html"]');
+                links.forEach(function (link) {
+                    var txt = link.textContent.trim();
+                    if (txt.indexOf('Tasks') !== -1) {
+                        link.textContent = isPM ? 'Manage Tasks \u2192' : 'View Tasks \u2192';
+                    }
+                });
+            }
+            // Apply immediately (pre-cached role), then once auth fully resolves
+            checkAndApply();
+            window.addEventListener('userroleresolved', checkAndApply);
+            setTimeout(checkAndApply, 1500);
+        })();
+    </script>
+
+</body>
+
+</html>

@@ -1,0 +1,3151 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Milestones - Project Management</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+
+    <link rel="preconnect" href="https//fonts.gstatic.com" crossorigin>
+
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <script src="supabase.js"></script>
+    <script src="/api/public-config"></script>
+    <script src="config.js"></script>
+    <script src="auth-guard.js"></script>
+    <style>
+        :root {
+            --sidebar-bg: #0c2d48;
+            --sidebar-hover: #145da0;
+            --sidebar-active: #0e86d4;
+            --sidebar-text: #b1d4e0;
+            --sidebar-text-active: #ffffff;
+            --bg: #f8fafc;
+            --surface: #ffffff;
+            --border: #e2e8f0;
+            --border-hover: #cbd5e1;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --text-sub: #94a3b8;
+            --primary: #0b5d73;
+            --primary-hover: #08495a;
+            --success: #16a34a;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+            --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02);
+            --shadow-modal: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            --radius-lg: 14px;
+            --radius-md: 10px;
+            --radius-sm: 8px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* â”€â”€ Sidebar â”€â”€ */
+        aside.sidebar {
+            width: 260px;
+            background-color: var(--sidebar-bg);
+            color: var(--sidebar-text);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            flex-shrink: 0;
+            min-height: 100vh;
+            border-right: 1px solid rgba(255, 255, 255, 0.06);
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            overflow-y: auto;
+            z-index: 50;
+            transition: margin-left 0.25s ease, transform 0.25s ease;
+        }
+
+        aside.sidebar.closed {
+            margin-left: -260px;
+        }
+
+        .sidebar-header-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 18px;
+        }
+
+        .sidebar-header-row .back-projects-link {
+            margin-bottom: 0;
+        }
+
+
+        /* Sits directly on the edge/border of the sidebar */
+        .sidebar-edge-toggle {
+            position: fixed;
+            top: 22px;
+            left: 246px;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background-color: var(--sidebar-bg);
+            border: 1.5px solid rgba(255, 255, 255, 0.2);
+            color: var(--sidebar-text);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 60;
+            transition: left 0.25s ease, background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+        }
+
+        .sidebar-edge-toggle:hover {
+            background-color: var(--primary);
+            color: #ffffff;
+            border-color: var(--primary);
+        }
+
+        .sidebar-edge-toggle svg {
+            transition: transform 0.25s ease;
+        }
+
+        /* When sidebar is closed, button moves to the left edge and flips direction */
+        .sidebar-edge-toggle.closed {
+            left: 12px;
+            background-color: #1e293b;
+            color: #ffffff;
+        }
+
+        .sidebar-edge-toggle.closed svg {
+            transform: rotate(180deg);
+        }
+
+        .sidebar-backdrop {
+            display: none;
+        }
+
+        .sidebar-top {
+            padding: 24px 20px;
+        }
+
+        .back-projects-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: #64748b;
+            text-decoration: none;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            margin-bottom: 18px;
+            transition: color 0.2s ease;
+        }
+
+        .back-projects-link:hover {
+            color: #cbd5e1;
+        }
+
+        .sidebar-brand {
+            color: #ffffff;
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: -0.01em;
+            margin-bottom: 28px;
+        }
+
+        .nav-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .nav-item a {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 14px;
+            color: var(--sidebar-text);
+            text-decoration: none;
+            font-size: 13.5px;
+            font-weight: 500;
+            border-radius: var(--radius-sm);
+            transition: all 0.15s ease;
+        }
+
+        .nav-item a svg {
+            width: 18px;
+            height: 18px;
+            flex-shrink: 0;
+            opacity: 0.8;
+        }
+
+        .nav-item a:hover {
+            color: #ffffff;
+            background-color: var(--sidebar-hover);
+        }
+
+        .nav-item.active a {
+            color: var(--sidebar-text-active);
+            background-color: var(--sidebar-active);
+            font-weight: 600;
+        }
+
+        .nav-item.active a svg {
+            opacity: 1;
+        }
+
+        .sidebar-bottom {
+            padding: 18px 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.07);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            width: 100%;
+        }
+
+        .avatar {
+            width: 34px;
+            height: 34px;
+            background-color: #334155;
+            color: #fff;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 13px;
+            flex-shrink: 0;
+        }
+
+        .user-name {
+            font-size: 13.5px;
+            font-weight: 600;
+            color: #f1f5f9;
+            flex: 1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .btn-sidebar-logout {
+            background: none;
+            border: none;
+            color: var(--sidebar-text);
+            cursor: pointer;
+            padding: 6px;
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: color 0.15s;
+        }
+
+        .btn-sidebar-logout:hover {
+            color: #ef4444;
+        }
+
+        .btn-sidebar-logout svg {
+            width: 18px;
+            height: 18px;
+        }
+
+        /* â”€â”€ Main Content â”€â”€ */
+        main.main-content {
+            flex: 1;
+            padding: 36px 48px 60px;
+            min-width: 0;
+            overflow-y: auto;
+        }
+
+        .page-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 32px;
+        }
+
+        .page-title {
+            font-size: 22px;
+            font-weight: 800;
+            color: var(--text-main);
+            letter-spacing: -0.02em;
+        }
+
+        .btn-add-milestone {
+            background-color: var(--primary);
+            color: #ffffff;
+            border: none;
+            border-radius: var(--radius-md);
+            padding: 10px 20px;
+            font-size: 14px;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: var(--shadow-sm);
+            transition: background-color 0.15s ease, transform 0.1s ease;
+        }
+
+        .btn-add-milestone:hover {
+            background-color: var(--primary-hover);
+        }
+
+        .btn-add-milestone:active {
+            transform: scale(0.98);
+        }
+
+        .btn-add-payment {
+            background-color: #ffffff;
+            color: var(--primary);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 10px 18px;
+            font-size: 14px;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: var(--shadow-sm);
+            transition: all 0.15s ease;
+        }
+
+        .btn-add-payment:hover {
+            background-color: var(--bg-hover);
+            border-color: var(--primary);
+        }
+
+        .btn-add-payment:active {
+            transform: scale(0.98);
+        }
+
+        /* Full-page Payment Milestone Modal */
+        #paymentModalOverlay {
+            padding: 0 !important;
+            background: #ffffff !important;
+            z-index: 1000 !important;
+        }
+
+        .payment-modal-card {
+            width: 100vw !important;
+            height: 100vh !important;
+            max-width: 100vw !important;
+            max-height: 100vh !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            border: none !important;
+            margin: 0 !important;
+            background: #ffffff !important;
+        }
+
+        .payment-modal-card .modal-header {
+            padding: 18px 32px;
+            background: #ffffff;
+            border-bottom: 1px solid var(--border);
+            display: block;
+        }
+
+        .payment-modal-card .modal-body-scroll {
+            padding: 32px;
+            background: #ffffff;
+        }
+
+        .payment-modal-card .modal-footer {
+            padding: 16px 32px;
+            background: #f8fafc;
+            border-top: 1px solid var(--border);
+            display: block;
+        }
+
+        .btn-submit-payment {
+            padding: 11px 24px;
+            background: var(--primary);
+            color: #ffffff;
+            border: none;
+            border-radius: var(--radius-md);
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+
+        .btn-submit-payment:hover {
+            background: var(--primary-hover);
+        }
+
+        .form-row-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .form-row-3 {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+        }
+
+        /* â”€â”€ Timeline Card Container â”€â”€ */
+        .milestones-container {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 32px;
+            box-shadow: var(--shadow-card);
+            max-width: 900px;
+        }
+
+        .timeline-list {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .timeline-item {
+            display: flex;
+            gap: 20px;
+            position: relative;
+            padding-bottom: 36px;
+        }
+
+        .timeline-item:last-child {
+            padding-bottom: 0;
+        }
+
+        /* Connecting vertical line */
+        .timeline-item:not(:last-child)::before {
+            content: '';
+            position: absolute;
+            left: 11px;
+            top: 26px;
+            bottom: 0;
+            width: 2px;
+            background-color: #cbd5e1;
+        }
+
+        .timeline-status-icon {
+            width: 24px;
+            height: 24px;
+            flex-shrink: 0;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-top: 2px;
+            z-index: 2;
+            background: #ffffff;
+        }
+
+        .circle-pending {
+            width: 20px;
+            height: 20px;
+            border: 2px solid #94a3b8;
+            border-radius: 50%;
+            transition: border-color 0.15s ease, transform 0.15s ease;
+        }
+
+        .circle-pending:hover {
+            border-color: var(--primary);
+            transform: scale(1.1);
+        }
+
+        .circle-completed {
+            width: 20px;
+            height: 20px;
+            border: 2px solid var(--success);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--success);
+            transition: transform 0.15s ease;
+        }
+
+        .circle-completed:hover {
+            transform: scale(1.1);
+        }
+
+        .circle-completed svg {
+            width: 12px;
+            height: 12px;
+            stroke-width: 3;
+        }
+
+        .timeline-content {
+            flex: 1;
+            padding-top: 1px;
+        }
+
+        .timeline-header-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 4px;
+        }
+
+        .timeline-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .timeline-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn-action {
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            padding: 4px;
+            border-radius: var(--radius-sm);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+            transition: all 0.15s ease;
+        }
+
+        .btn-action svg {
+            width: 16px;
+            height: 16px;
+        }
+
+        .btn-action.edit:hover {
+            background-color: #e0f2fe;
+            color: #0369a1;
+        }
+
+        .btn-action.delete:hover {
+            background-color: #fee2e2;
+            color: #ef4444;
+        }
+
+        .timeline-item.completed .timeline-title {
+            text-decoration: line-through;
+            color: var(--text-muted);
+        }
+
+        .timeline-date {
+            font-size: 12.5px;
+            font-weight: 500;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+        }
+
+        .timeline-desc {
+            font-size: 13.5px;
+            color: #475569;
+            line-height: 1.5;
+        }
+
+        .empty-milestones {
+            text-align: center;
+            padding: 48px 20px;
+            color: var(--text-muted);
+            font-size: 14px;
+        }
+
+        /* â”€â”€ Modal Overlay â”€â”€ */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background-color: rgba(15, 23, 42, 0.5);
+            backdrop-filter: blur(4px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            padding: 20px;
+        }
+
+        .modal-overlay.open {
+            display: flex;
+        }
+
+        .modal-card {
+            background: var(--surface);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-modal);
+            width: 100%;
+            max-width: min(1000px, 94vw);
+            height: 92vh;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            animation: modalFadeIn 0.18s ease-out;
+            overflow: hidden;
+            padding: 0;
+        }
+
+        @keyframes modalFadeIn {
+            from {
+                opacity: 0;
+                transform: scale(0.96);
+            }
+
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px 32px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 0;
+            flex-shrink: 0;
+            background: #ffffff;
+        }
+
+        .modal-body-scroll {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            padding: 28px 32px;
+        }
+
+        .modal-body-scroll::-webkit-scrollbar {
+            width: 7px;
+        }
+
+        .modal-body-scroll::-webkit-scrollbar-track {
+            background: #f8fafc;
+        }
+
+        .modal-body-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+
+        .modal-footer {
+            flex-shrink: 0;
+            padding: 16px 32px;
+            border-top: 1px solid var(--border);
+            background: #f8fafc;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 12px;
+        }
+
+        .modal-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .btn-modal-close {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            padding: 4px;
+            font-size: 22px;
+            line-height: 1;
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: color 0.15s;
+        }
+
+        .btn-modal-close:hover {
+            color: var(--text-main);
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 13.5px;
+            font-weight: 600;
+            color: var(--text-main);
+            margin-bottom: 6px;
+        }
+
+        .form-input,
+        .form-select {
+            width: 100%;
+            padding: 10px 14px;
+            font-size: 14px;
+            font-family: inherit;
+            color: var(--text-main);
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            outline: none;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .form-input:focus,
+        .form-select:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(11, 93, 115, 0.12);
+        }
+
+        .btn-submit-milestone {
+            background-color: var(--primary);
+            color: #ffffff;
+            border: none;
+            border-radius: var(--radius-md);
+            padding: 11px 24px;
+            font-size: 14.5px;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            transition: background-color 0.15s ease;
+        }
+
+        .btn-submit-milestone:hover {
+            background-color: var(--primary-hover);
+        }
+
+        @media (max-width: 768px) {
+            aside.sidebar {
+                position: fixed;
+                left: 0;
+                top: 0;
+                height: 100vh;
+                z-index: 100;
+                margin-left: 0;
+                transform: translateX(0);
+            }
+
+            aside.sidebar.closed {
+                transform: translateX(-100%);
+                margin-left: 0;
+            }
+
+            .sidebar-backdrop.active {
+                display: block;
+                position: fixed;
+                inset: 0;
+                background-color: rgba(15, 23, 42, 0.5);
+                backdrop-filter: blur(2px);
+                z-index: 99;
+            }
+
+            main.main-content {
+                padding: 24px 20px;
+            }
+
+            .milestones-container {
+                padding: 20px;
+            }
+        }
+
+
+        /* Milestone Payment Box Styling */
+        .milestone-payment-box {
+            margin-top: 12px;
+            padding: 10px 14px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-left: 3px solid var(--primary);
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .milestone-payment-box.paid {
+            border-left-color: #16a34a;
+            background: #f0fdf4;
+        }
+
+        .milestone-payment-box.overdue {
+            border-left-color: #ef4444;
+            background: #fef2f2;
+        }
+
+        .milestone-payment-box.pending {
+            border-left-color: #f59e0b;
+            background: #fffbeb;
+        }
+
+        .mp-box-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .mp-box-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .mp-box-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .mp-box-amount {
+            font-size: 13.5px;
+            font-weight: 800;
+            color: var(--text-main);
+        }
+
+        .mp-badge-tag {
+            font-size: 10.5px;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 999px;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        .mp-badge-tag.paid {
+            background: #dcfce7;
+            color: #15803d;
+        }
+
+        .mp-badge-tag.overdue {
+            background: #fee2e2;
+            color: #dc2626;
+        }
+
+        .mp-badge-tag.pending {
+            background: #fef3c7;
+            color: #b45309;
+        }
+
+        .mp-box-sub {
+            font-size: 11.5px;
+            color: var(--text-muted);
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .btn-attach-payment {
+            margin-top: 8px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--primary);
+            background: transparent;
+            border: 1px dashed #cbd5e1;
+            padding: 3px 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .btn-attach-payment:hover {
+            border-color: var(--primary);
+            background: #f1f5f9;
+        }
+
+        .btn-edit-payment-link {
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            color: #64748b;
+            padding: 3px;
+            border-radius: 4px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.15s ease;
+        }
+
+        .btn-edit-payment-link:hover {
+            color: var(--primary);
+            background: #e2e8f0;
+        }
+
+        .btn-delete-payment:hover {
+            background: #fecaca !important;
+        }
+
+
+        /* ── Payment Milestone Table Styles (Connected to Payment Timeline) ── */
+        .payment-milestone-section {
+            margin-top: 36px;
+            margin-bottom: 40px;
+        }
+
+        .payment-milestone-wrapper {
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+        }
+
+        .payment-scroll-wrap::-webkit-scrollbar {
+            display: none;
+        }
+
+        .payment-milestone-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            background: #ffffff;
+        }
+
+        .payment-milestone-table th {
+            background: #525c69;
+            color: #ffffff;
+            font-weight: 700;
+            padding: 10px 14px;
+            border-right: 1px solid rgba(255, 255, 255, 0.15);
+            text-align: left;
+            vertical-align: middle;
+            font-size: 12px;
+            letter-spacing: 0.02em;
+        }
+
+        .payment-milestone-table th:last-child {
+            border-right: none;
+        }
+
+        .payment-milestone-table th:first-child {
+            width: 25%;
+            text-align: left;
+            padding: 10px 14px;
+        }
+
+        .payment-milestone-table th.col-ref {
+            width: 120px;
+        }
+
+        .payment-milestone-table th.col-time {
+            width: 150px;
+        }
+
+        .payment-milestone-table th.col-pct {
+            width: 70px;
+            text-align: center;
+        }
+
+        .payment-milestone-table th.col-amt {
+            width: 130px;
+            text-align: right;
+        }
+
+        .payment-milestone-table th.col-cond {
+            text-align: left;
+        }
+
+        .payment-milestone-table th.col-actions {
+            width: 90px;
+            text-align: center;
+        }
+
+        .payment-milestone-table th .g-h-label {
+            display: block;
+            font-size: 10px;
+            font-weight: 700;
+            opacity: 0.85;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        .payment-milestone-table th .gantt-month-name {
+            display: block;
+            font-size: 13px;
+            font-weight: 700;
+            margin-top: 2px;
+        }
+
+        .payment-milestone-table th .gantt-week-title {
+            font-size: 12px;
+            font-weight: 700;
+            display: block;
+        }
+
+        .payment-milestone-table th .gantt-week-dates {
+            font-size: 10.5px;
+            font-weight: 500;
+            opacity: 0.9;
+            display: block;
+            margin-top: 1px;
+        }
+
+        .payment-milestone-table td {
+            height: 48px;
+            padding: 6px 10px;
+            border-bottom: 1px solid #e2e8f0;
+            border-right: 1px solid #e2e8f0;
+            vertical-align: middle;
+            text-align: center;
+            position: relative;
+            color: #334155;
+        }
+
+        .payment-milestone-table td.col-desc {
+            text-align: left;
+            padding: 6px 14px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .payment-milestone-table td.col-ref,
+        .payment-milestone-table td.col-time,
+        .payment-milestone-table td.col-pct {
+            font-size: 12px;
+            color: #475569;
+        }
+
+        .payment-milestone-table td.col-amt {
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        .payment-milestone-table td.col-cond {
+            text-align: left;
+            font-size: 11.5px;
+            color: #1b3a5c;
+            line-height: 1.35;
+        }
+
+        .payment-milestone-table tbody tr:hover {
+            background-color: #f8fafc;
+        }
+
+        .payment-milestone-table tr.highlight-flash {
+            animation: flashRow 2s ease;
+        }
+
+        @keyframes flashRow {
+            0% {
+                background-color: #fef08a;
+            }
+
+            100% {
+                background-color: transparent;
+            }
+        }
+
+        .milestone-link-badge {
+            display: inline-block;
+            font-size: 11px;
+            color: #0b5d73;
+            background: #e0f2fe;
+            padding: 1px 7px;
+            border-radius: 4px;
+            text-decoration: none;
+            margin-top: 2px;
+            font-weight: 500;
+            transition: all 0.15s ease;
+        }
+
+        .milestone-link-badge:hover {
+            background: #0b5d73;
+            color: #ffffff;
+        }
+
+        .payment-range-bar {
+            position: absolute;
+            top: 50%;
+            height: 9px;
+            min-width: 4px;
+            padding: 0;
+            transform: translateY(-50%);
+            border: 0;
+            border-radius: 999px;
+            cursor: pointer;
+            z-index: 1;
+            transition: filter 0.15s ease, transform 0.15s ease;
+        }
+
+        .payment-range-bar.paid {
+            background: #525c69;
+        }
+
+        .payment-range-bar.pending {
+            background: #f59e0b;
+        }
+
+        .payment-range-bar.overdue {
+            background: #ef4444;
+        }
+
+        .payment-range-bar:hover {
+            filter: brightness(0.9);
+            transform: translateY(-50%) scaleY(1.3);
+        }
+
+        .payment-marker {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            display: inline-block;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+            transition: transform 0.15s ease;
+            vertical-align: middle;
+            cursor: pointer;
+        }
+
+        .payment-marker:hover {
+            transform: scale(1.2);
+        }
+
+        .payment-marker.paid {
+            background-color: #525c69;
+            border: 2px solid #334155;
+        }
+
+        .payment-marker.overdue {
+            background-color: #ef4444;
+            border: 2px solid #dc2626;
+        }
+
+        .payment-marker.pending {
+            background-color: #f59e0b;
+            border: 2.5px solid #d97706;
+        }
+
+        .chip-line.today {
+            width: 2px;
+            background: #ef4444;
+            display: inline-block;
+        }
+
+        .payments-nav-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .payment-range-pill {
+            display: inline-flex;
+            align-items: center;
+            background: #525c69;
+            color: #ffffff;
+            border-radius: 8px;
+            padding: 6px 12px;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.01em;
+            white-space: nowrap;
+        }
+
+        .btn-nav-arrow {
+            width: 32px;
+            height: 32px;
+            border-radius: 6px;
+            background: #64748b;
+            color: #ffffff;
+            border: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+
+        .btn-nav-arrow:hover:not(:disabled) {
+            background: #475569;
+        }
+
+        .btn-nav-arrow:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .btn-nav-prev {
+            background: #9aa6b2;
+        }
+
+        .btn-nav-next {
+            background: #3f4a56;
+        }
+
+        .btn-timeline-page-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: var(--primary);
+            text-decoration: none;
+            background: #f1f5f9;
+            padding: 7px 12px;
+            border-radius: 6px;
+            border: 1px solid #cbd5e1;
+            transition: all 0.15s ease;
+        }
+
+        .btn-timeline-page-link:hover {
+            background: #0b5d73;
+            color: #ffffff;
+            border-color: #0b5d73;
+        }
+
+        .btn-table-edit {
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            color: #0b5d73;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1.2;
+            transition: all 0.15s ease;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+        }
+
+        .btn-table-edit:hover {
+            background: #0b5d73;
+            border-color: #0b5d73;
+            color: #ffffff;
+        }
+
+        .btn-table-delete {
+            background: #fee2e2;
+            border: 1px solid #fecaca;
+            color: #dc2626;
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1.2;
+            transition: all 0.15s ease;
+        }
+
+        .btn-table-delete:hover {
+            background: #dc2626;
+            border-color: #dc2626;
+            color: #ffffff;
+        }
+
+        /* Payments Table */
+        .payments-section {
+            margin-top: 36px;
+            max-width: 900px;
+        }
+
+        .payment-table-container {
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            background: #ffffff;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .payment-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        .payment-table th {
+            background: #f8fafc;
+            color: var(--text-muted);
+            text-align: left;
+            padding: 12px 18px;
+            font-weight: 700;
+            font-size: 12px;
+            border-bottom: 1px solid var(--border);
+            letter-spacing: 0.02em;
+        }
+
+        .payment-table td {
+            padding: 14px 18px;
+            border-bottom: 1px solid #f1f5f9;
+            color: var(--text-main);
+            vertical-align: middle;
+        }
+
+        .payment-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .payment-table tr:hover td {
+            background-color: #fbfcfe;
+        }
+
+        .payment-milestones {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            color: #1f2937;
+            margin-top: 32px;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid #b9c3cc;
+        }
+
+        .payment-milestones th,
+        .payment-milestones td {
+            border: 1px solid #b9c3cc;
+            padding: 12px 10px;
+            text-align: center;
+            vertical-align: middle;
+            line-height: 1.45;
+        }
+
+        .payment-milestones th {
+            background: #f2b01e;
+            color: #26313e;
+            font-weight: 700;
+            font-size: 13px;
+            padding: 12px 10px;
+        }
+
+        .payment-milestones td.milestone-desc {
+            font-weight: 700;
+            text-align: left;
+        }
+
+        .payment-milestones td.payment-conditions {
+            text-align: left;
+            color: #1b3a5c;
+            width: 29%;
+        }
+
+        .payment-milestones td.payment-conditions strong {
+            color: #1b3a5c;
+        }
+
+        .payment-milestones th:nth-child(1) {
+            width: 5%;
+        }
+
+        .payment-milestones th:nth-child(2) {
+            width: 18%;
+        }
+
+        .payment-milestones th:nth-child(3) {
+            width: 10%;
+        }
+
+        .payment-milestones th:nth-child(4) {
+            width: 14%;
+        }
+
+        .payment-milestones th:nth-child(5) {
+            width: 7%;
+        }
+
+        .payment-milestones th:nth-child(6) {
+            width: 12%;
+        }
+
+        .payment-milestones th:nth-child(7) {
+            width: 34%;
+        }
+
+        @media print {
+            .payment-milestones {
+                font-size: 11px;
+            }
+        }
+
+        .payment-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            font-weight: 700;
+            text-transform: capitalize;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .payment-badge.paid {
+            background: #dcfce7;
+            color: #15803d;
+        }
+
+        .payment-badge.pending {
+            background: #fef3c7;
+            color: #b45309;
+        }
+
+        .payment-badge.overdue {
+            background: #fee2e2;
+            color: #dc2626;
+        }
+
+        .payment-actions {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 8px;
+            font-size: 12.5px;
+        }
+
+        .payment-action-link {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-weight: 500;
+            padding: 2px 4px;
+            text-decoration: none;
+            transition: color 0.15s;
+        }
+
+        .payment-action-link:hover {
+            color: var(--primary);
+            text-decoration: underline;
+        }
+
+        .payment-action-link.delete:hover {
+            color: #ef4444;
+        }
+
+
+        /* Live Metrics Summary Grid */
+        .payment-metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+
+
+
+
+        .metric-card {
+            background: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md, 10px);
+            padding: 16px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+        }
+
+        .metric-label {
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: capitalize;
+        }
+
+        .metric-value {
+            font-size: 22px;
+            font-weight: 800;
+            color: var(--text-main);
+            letter-spacing: -0.02em;
+        }
+
+        .metric-card.overdue-card {
+            background: #475569;
+            border-color: #334155;
+            color: #ffffff;
+        }
+
+        .metric-card.overdue-card .metric-label {
+            color: #cbd5e1;
+        }
+
+        .metric-card.overdue-card .metric-value {
+            color: #ffffff;
+        }
+
+        @media (max-width: 768px) {
+            .payment-metrics-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        /* Mark Paid Buttons */
+        .btn-mark-paid {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            background: #f0fdf4;
+            color: #16a34a;
+            border: 1px solid #bbf7d0;
+            cursor: pointer;
+            transition: all 0.15s;
+            margin-left: 8px;
+        }
+
+        .btn-mark-paid:hover {
+            background: #dcfce7;
+            color: #15803d;
+        }
+
+        .btn-mark-paid-card {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 7px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            background: #dcfce7;
+            color: #15803d;
+            border: 1px solid #86efac;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .btn-mark-paid-card:hover {
+            background: #bbf7d0;
+        }
+
+        /* ===== SIDEBAR PROFILE BUTTON ===== */
+        .sidebar-bottom {
+            padding: 12px 14px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            margin-top: auto;
+        }
+
+        .sidebar-profile-btn {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 10px 12px;
+            cursor: pointer;
+            color: #fff;
+            text-decoration: none;
+            transition: all 0.2s;
+            text-align: left;
+        }
+
+        .sidebar-profile-btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(255, 255, 255, 0.2);
+            color: #fff;
+        }
+
+        .sidebar-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: #4f8ef7;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 15px;
+            color: #fff;
+            flex-shrink: 0;
+            overflow: hidden;
+        }
+
+        .sidebar-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 50%;
+        }
+
+        .sidebar-user-info {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .sidebar-user-name {
+            font-size: 13px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: #fff;
+        }
+
+        .sidebar-user-sub {
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.55);
+        }
+
+        .sidebar-profile-arrow {
+            width: 14px;
+            height: 14px;
+            opacity: 0.5;
+            flex-shrink: 0;
+            color: #fff;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeSidebar()"></div>
+
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-top">
+            <a href="dashboard.html" class="back-projects-link">&larr; ALL PROJECTS</a>
+            <div class="sidebar-brand" id="sidebar-project-title">Project Manager</div>
+            <ul class="nav-list">
+                <li class="nav-item">
+                    <a href="project-dashboard.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                        </svg>
+                        Dashboard
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="project-details.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        Project Details
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="tasks.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                        </svg>
+                        Tasks
+                    </a>
+                </li>
+                <li class="nav-item active">
+                    <a href="milestones.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9" />
+                        </svg>
+                        Milestones
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="timeline.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                        Timeline
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="add-diary-entry.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                        </svg>
+                        Diary Log
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="team-members.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                        </svg>
+                        Team Members
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="issues.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                        </svg>
+                        Issues
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="weekly-reports.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                        Weekly Reports
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="Project-report.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        Project Report
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="audit-log.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+                        </svg>
+                        Audit Log
+                    </a>
+                </li>
+            </ul>
+        </div>
+        <!-- Sidebar Bottom: User Profile -->
+        <div class="sidebar-bottom">
+            <a href="profile.html" class="sidebar-profile-btn" id="sidebar-profile-btn" title="View Profile"
+                style="text-decoration:none;">
+                <div class="sidebar-avatar" id="avatar-circle">U</div>
+                <div class="sidebar-user-info">
+                    <span class="sidebar-user-name" id="user-name-display">User</span>
+                    <span class="sidebar-user-sub">View Profile</span>
+                </div>
+                <svg class="sidebar-profile-arrow" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                </svg>
+            </a>
+        </div>
+
+    </aside>
+
+    <!-- Toggle button mounted directly on the sidebar border -->
+    <button class="sidebar-edge-toggle" id="sidebarEdgeToggle" onclick="toggleSidebar()" title="Toggle Sidebar"
+        type="button" aria-label="Toggle Sidebar">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="15" height="15">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7" />
+        </svg>
+    </button>
+
+    <main class="main-content">
+        <div class="page-header">
+            <h1 class="page-title">Milestones</h1>
+            <div style="display:flex;align-items:center;gap:12px;">
+                <div id="notif-bell-container"></div>
+                <button class="btn-add-milestone" onclick="openAddModal()">
+                    <span class="plus-icon">+</span>
+                    <span class="btn-text">Add Milestone</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="milestones-container">
+            <div class="timeline-list" id="milestonesTimeline">
+            </div>
+
+        </div>
+
+        <!-- Payment Milestone Section (Connected to Payment Timeline) -->
+        <div class="payment-milestone-section" id="payment-milestone-section">
+            <div class="payment-milestone-header"
+                style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+                <div>
+                    <h2
+                        style="font-size: 1.25rem; font-weight: 700; color: var(--text-main); margin: 0; display: flex; align-items: center; gap: 8px;">
+                        Payment Milestone
+                    </h2>
+                </div>
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <a href="timeline.html#payments-section" class="btn-timeline-page-link"
+                        title="Open full Payment Timeline view in Timeline page">
+                        <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                            style="vertical-align:middle; margin-right:4px;">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                        </svg>
+                        View in Payment Timeline
+                    </a>
+                    <button class="btn-add-milestone" type="button" onclick="openPaymentModal()"
+                        style="font-size: 13px; padding: 8px 16px;">
+                        <span class="plus-icon">+</span>
+                        <span class="btn-text">Add Payment Milestone</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="payment-milestone-wrapper">
+                <div style="overflow-x: auto;">
+                    <table class="payment-milestone-table" id="paymentMilestoneTable">
+                        <thead id="paymentMilestoneHead">
+                            <!-- Populated dynamically -->
+                        </thead>
+                        <tbody id="paymentMilestoneTableBody">
+                            <tr>
+                                <td colspan="7" style="text-align: center; padding: 32px; color: #94a3b8;">
+                                    Loading payment milestones...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+
+    </main>
+
+    <div class="modal-overlay" id="milestoneModal" onclick="handleBackdropClick(event)">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 class="modal-title" id="modalTitle">Add Milestone</h2>
+                <button class="btn-modal-close" onclick="closeModal()" type="button">&times;</button>
+            </div>
+            <form id="addMilestoneForm" onsubmit="handleFormSubmit(event)"
+                style="display:flex; flex-direction:column; flex:1; min-height:0; overflow:hidden;">
+                <div class="modal-body-scroll">
+                    <input type="hidden" id="milestoneId">
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:18px;">
+                        <div class="form-group" style="grid-column: 1 / -1; margin-bottom: 0;">
+                            <label class="form-label" for="milestoneName">Milestone Name *</label>
+                            <input class="form-input" type="text" id="milestoneName"
+                                placeholder="e.g. System Architecture & Design" required>
+                        </div>
+
+                        <div class="form-group" style="grid-column: 1 / -1; margin-bottom: 0;">
+                            <label class="form-label" for="milestoneDesc">Description</label>
+                            <textarea class="form-input" id="milestoneDesc" rows="3"
+                                placeholder="Brief overview of milestones and key deliverables..."></textarea>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label class="form-label" for="milestoneDate">Target Date</label>
+                            <input class="form-input" type="date" id="milestoneDate">
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label class="form-label" for="milestoneStatus">Status</label>
+                            <select class="form-select" id="milestoneStatus">
+                                <option value="Pending">Pending</option>
+                                <option value="In Progress">In Progress</option>
+                                <option value="On Hold">On Hold</option>
+                                <option value="Completed">Completed</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Linked Payment Milestone Info & Action -->
+                    <div id="milestoneModalPaymentSection"
+                        style="display:none; margin-top: 20px; padding: 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: var(--radius-md);">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <div>
+                                <div
+                                    style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing:0.5px;">
+                                    Linked Payment Milestone</div>
+                                <div id="modalLinkedPaymentTitle"
+                                    style="font-size: 13.5px; font-weight: 600; color: var(--text-main); margin-top: 2px;">
+                                </div>
+                            </div>
+                            <button type="button" id="btnModalEditPayment"
+                                style="padding: 7px 14px; font-size: 12.5px; font-weight: 600; color: #ffffff; background: var(--primary); border: none; border-radius: 6px; cursor: pointer;">Edit
+                                Payment</button>
+                        </div>
+                    </div>
+
+                    <!-- Add Payment Milestone Action (when milestone has no linked payment) -->
+                    <div id="milestoneModalAddPaymentSection"
+                        style="display:none; margin-top: 20px; padding: 16px; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: var(--radius-md); text-align: center;">
+                        <p style="font-size: 13px; color: #64748b; margin-bottom: 8px;">No payment milestone linked to
+                            this milestone yet.</p>
+                        <button type="button" id="btnModalAddPayment"
+                            style="padding: 7px 14px; font-size: 12.5px; font-weight: 600; color: var(--primary); background: #ffffff; border: 1px solid var(--border); border-radius: 6px; cursor: pointer;">+
+                            Link Payment Milestone</button>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn-cancel" onclick="closeModal()"
+                        style="padding: 10px 18px; background: #ffffff; border: 1px solid var(--border); border-radius: var(--radius-md); font-weight: 600; font-size: 14px; color: var(--text-muted); cursor: pointer;">Cancel</button>
+                    <button type="submit" class="btn-submit-milestone" id="btnSubmitMilestone">Add Milestone</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+
+    <script>
+        // -- Supabase Config ---
+        const db = window.db || null;
+
+        let allMilestones = [];
+
+        // -- Payments integration (Connected to Payment Timeline) --
+        let projectPayments = [];
+        function getEffectivePaymentStatus(payment) {
+            if (!payment) return 'Pending';
+            const statusUpper = String(payment.status || 'Pending').trim().toUpperCase();
+            // If marked Paid OR has a valid paid_date, it is Paid
+            if (statusUpper === 'PAID' || (payment.paid_date && String(payment.paid_date).trim() !== '')) {
+                return 'Paid';
+            }
+            if (payment.due_date) {
+                const todayStr = new Date().toISOString().split('T')[0];
+                const dueStr = String(payment.due_date).split('T')[0].trim();
+                if (dueStr && dueStr < todayStr) return 'Overdue';
+            }
+            return payment.status || 'Pending';
+        }
+
+        function formatFullDate(str) {
+            if (!str) return '';
+            const dt = new Date(String(str).split('T')[0] + 'T00:00:00');
+            if (isNaN(dt.getTime())) return String(str);
+            return dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+        }
+
+        function formatTimelineRange(startStr, endStr) {
+            if (!startStr && !endStr) return '';
+            const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+            const one = (str) => {
+                const dt = new Date(String(str).split('T')[0] + 'T00:00:00');
+                return isNaN(dt.getTime()) ? String(str) : months[dt.getMonth()] + ' ' + dt.getFullYear();
+            };
+            if (!startStr) return one(endStr);
+            if (!endStr) return one(startStr);
+            let a = new Date(String(startStr).split('T')[0] + 'T00:00:00');
+            let b = new Date(String(endStr).split('T')[0] + 'T00:00:00');
+            if (isNaN(a.getTime()) || isNaN(b.getTime())) return '';
+            if (a > b) { const tmp = a; a = b; b = tmp; }
+            if (a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear()) {
+                return months[a.getMonth()] + ' ' + a.getFullYear();
+            }
+            if (a.getFullYear() === b.getFullYear()) {
+                return months[a.getMonth()] + ' \u2013 ' + months[b.getMonth()] + ' ' + b.getFullYear();
+            }
+            return months[a.getMonth()] + ' ' + a.getFullYear() + ' \u2013 ' + months[b.getMonth()] + ' ' + b.getFullYear();
+        }
+
+        async function loadProjectPayments(projectId) {
+            if (!projectId) return;
+            let loaded = false;
+            if (db) {
+                try {
+                    const { data, error } = await db.from('payments')
+                        .select('*')
+                        .eq('project_id', projectId);
+                    if (!error && Array.isArray(data)) {
+                        projectPayments = data.map(p => ({
+                            id: p.id,
+                            project_id: p.project_id,
+                            milestone_id: p.milestone_id,
+                            title: p.title || p.payment_title || '',
+                            amount: Number(p.amount) || 0,
+                            due_date: p.due_date,
+                            paid_date: p.paid_date,
+                            status: p.status || 'Pending',
+                            notes: p.notes || '',
+                            schedule_ref: p.schedule_ref || '',
+                            timeline_months: p.timeline_months || '',
+                            timeline_start: p.timeline_start || null,
+                            timeline_end: p.timeline_end || null,
+                            percent_value: (p.percent_value !== undefined && p.percent_value !== null && p.percent_value !== '') ? Number(p.percent_value) : null,
+                            payment_conditions: p.payment_conditions || ''
+                        }));
+                        loaded = true;
+                        saveProjectPaymentsToStorage(projectId);
+                    }
+                } catch (e) {
+                    console.warn('Could not load payments from db:', e);
+                }
+            }
+            if (!loaded) {
+                const storageKey = 'project_payments_' + projectId;
+                const str = localStorage.getItem(storageKey);
+                if (str) {
+                    try {
+                        projectPayments = JSON.parse(str);
+                    } catch (e) {
+                        projectPayments = [];
+                    }
+                }
+            }
+        }
+
+        function saveProjectPaymentsToStorage(projectId) {
+            const storageKey = 'project_payments_' + projectId;
+            localStorage.setItem(storageKey, JSON.stringify(projectPayments));
+            try {
+                window.dispatchEvent(new Event('storage'));
+            } catch (e) { }
+        }
+
+        function scrollToMilestone(milestoneId) {
+            const card = document.getElementById('milestone-card-' + milestoneId);
+            if (!card) return;
+            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            card.classList.add('highlight-flash');
+            setTimeout(() => card.classList.remove('highlight-flash'), 2500);
+        }
+
+        function scrollToPayment(paymentId) {
+            const row = document.getElementById('payment-row-' + paymentId);
+            if (!row) {
+                const sec = document.getElementById('payment-milestone-section');
+                if (sec) sec.scrollIntoView({ behavior: 'smooth' });
+                return;
+            }
+            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            row.classList.add('highlight-flash');
+            setTimeout(() => row.classList.remove('highlight-flash'), 2500);
+        }
+
+        function getMilestonePaymentCardHtml(milestoneId) {
+            if (!milestoneId) return '';
+            const payments = projectPayments.filter(p => String(p.milestone_id) === String(milestoneId));
+            if (!payments || payments.length === 0) {
+                return '';
+            }
+
+            return payments.map(payment => {
+                const effStatus = getEffectivePaymentStatus(payment);
+                const amountFmt = formatBND(payment.amount);
+                const dueFmt = formatDate(payment.due_date);
+                const paidFmt = payment.paid_date ? formatDate(payment.paid_date) : '';
+                const markPaidBtn = effStatus !== 'Paid'
+                    ? '<button type="button" class="btn-mark-paid-card" onclick="markPaymentAsPaid(\'' + payment.id + '\')" title="One-click Mark as Paid today">✓ Mark Paid</button>'
+                    : '';
+
+                return '<div class="milestone-payment-box ' + effStatus.toLowerCase() + '">' +
+                    '<div class="mp-box-top">' +
+                    '<div class="mp-box-left">' +
+                    '<span class="mp-badge-tag ' + effStatus.toLowerCase() + '">' + effStatus + '</span>' +
+                    '<span class="mp-box-title">' + escapeHtml(payment.title) + '</span>' +
+                    markPaidBtn +
+                    '</div>' +
+                    '<div style="display:flex; align-items:center; gap:8px;">' +
+                    '<span class="mp-box-amount">' + amountFmt + '</span>' +
+                    '<button type="button" class="btn-edit-payment-link" onclick="scrollToPayment(\'' + payment.id + '\')" title="Scroll to table row" style="font-size:11px; font-weight:600; padding:2px 6px; border:1px solid #cbd5e1; border-radius:4px; background:#ffffff;">↓ Table</button>' +
+                    '<button type="button" class="btn-edit-payment-link" onclick="openEditPaymentModal(\'' + payment.id + '\')" title="Edit Payment Milestone">' +
+                    '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24" style="width:14px;height:14px;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>' +
+                    '</button>' +
+                    '</div>' +
+                    '</div>' +
+                    '<div class="mp-box-sub">' +
+                    '<div>Due: ' + escapeHtml(dueFmt) + (paidFmt ? ' • Paid: ' + escapeHtml(paidFmt) : '') + '</div>' +
+                    (payment.notes ? '<div style="margin-top:2px; font-style:italic; color:#64748b;">' + escapeHtml(payment.notes) + '</div>' : '') +
+                    '</div>' +
+                    '</div>';
+            }).join('');
+        }
+
+        async function getMilestoneContext() {
+            if (window.authReady) {
+                try { await window.authReady; } catch (e) { throw new Error('User not authenticated'); }
+            }
+            const dbClient = window.db || db;
+            if (!dbClient) throw new Error('Supabase is not configured. Milestones cannot be synchronized.');
+            const { data, error } = await dbClient.auth.getUser();
+            if (error) throw error;
+            if (!data.user) throw new Error('Sign in before continuing.');
+            let project = JSON.parse(localStorage.getItem('active_project') || 'null');
+            let projectId = Number(project && (project.project_id || project.id));
+            if (!Number.isSafeInteger(projectId) || projectId < 1) {
+                const { data: projData, error: projErr } = await db.from('projects').select('*').order('project_id', { ascending: true }).limit(1).maybeSingle();
+                if (projErr) throw projErr;
+                if (projData) {
+                    const norm = {
+                        id: projData.project_id,
+                        project_id: projData.project_id,
+                        title: projData.project_name || 'Project',
+                        description: projData.description || '',
+                        status: projData.status || 'Planning',
+                        progress: Number(projData.progress) || 0
+                    };
+                    localStorage.setItem('active_project', JSON.stringify(norm));
+                    projectId = projData.project_id;
+                    const brandEl = document.getElementById('sidebar-project-title');
+                    if (brandEl && norm.title) brandEl.textContent = norm.title;
+                } else {
+                    throw new Error('No shared projects found. Please create a project first from the dashboard.');
+                }
+            }
+            return { ownerUserId: data.user.id, project_id: projectId };
+        }
+
+        function normalizeMilestone(row) {
+            return {
+                ...row,
+                id: row.milestone_id || row.id,
+                title: row.milestone_name || row.title || '',
+                date: row.due_date || row.date || '',
+                status: ({
+                    PENDING: 'Pending',
+                    IN_PROGRESS: 'In Progress',
+                    COMPLETED: 'Completed',
+                    DELAYED: 'On Hold'
+                })[String(row.status || 'PENDING').toUpperCase()] || 'Pending'
+            };
+        }
+
+        function milestoneStatusToDatabase(status) {
+            return ({ Pending: 'PENDING', 'In Progress': 'IN_PROGRESS', Completed: 'COMPLETED', 'On Hold': 'DELAYED' })[status] || 'PENDING';
+        }
+
+        function formatDate(dateStr) {
+            if (!dateStr) return '';
+            if (dateStr.includes(' ')) return dateStr;
+            const parts = dateStr.split('-');
+            if (parts.length === 3) {
+                const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                const day = parts[2].padStart(2, '0');
+                const month = months[parseInt(parts[1], 10) - 1] || parts[1];
+                const year = parts[0];
+                return `${day} ${month} ${year}`;
+            }
+            return dateStr;
+        }
+
+        function toInputDateFormat(dateStr) {
+            if (!dateStr || dateStr === 'No date set') return '';
+            if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr;
+            const parts = dateStr.trim().split(/\s+/);
+            if (parts.length === 3) {
+                const months = {
+                    Jan: '01', Feb: '02', Mar: '03', Apr: '04', May: '05', Jun: '06',
+                    Jul: '07', Aug: '08', Sep: '09', Oct: '10', Nov: '11', Dec: '12'
+                };
+                const day = parts[0].padStart(2, '0');
+                const month = months[parts[1]] || '01';
+                const year = parts[2];
+                return `${year}-${month}-${day}`;
+            }
+            return '';
+        }
+
+        async function toggleMilestoneStatus(id) {
+            const item = allMilestones.find(m => String(m.id) === String(id));
+            if (item) {
+                const oldStatus = item.status || 'Pending';
+                const nextStatus = item.status === 'Completed' ? 'Pending' : 'Completed';
+                item.status = nextStatus;
+                renderMilestones();
+
+                try {
+                    const context = await getMilestoneContext();
+                    if (context && context.project_id) {
+                        await loadProjectPayments(context.project_id);
+                    }
+                    const { data, error } = await db.from('milestones').update({ status: milestoneStatusToDatabase(nextStatus) })
+                        .eq('milestone_id', id).eq('project_id', context.project_id)
+                        .select('milestone_id').maybeSingle();
+                    if (error) throw error;
+                    if (!data) throw new Error('No matching milestone was updated.');
+                } catch (err) {
+                    item.status = oldStatus;
+                    renderMilestones();
+                    console.error('Toggle milestone status error:', err);
+                    alert('Milestone status was not saved to Supabase: ' + (err.message || err));
+                }
+            }
+        }
+
+        function renderMilestones() {
+            const container = document.getElementById('milestonesTimeline');
+
+            if (allMilestones.length === 0) {
+                if (container) container.innerHTML = '<div class="empty-milestones">No milestones created yet. Click "+ Add Milestone" to add one.</div>';
+                renderPaymentTable();
+                return;
+            }
+
+            if (container) {
+                container.innerHTML = allMilestones.map(m => {
+                    const isDone = m.status === 'Completed';
+                    return `
+                    <div class="timeline-item ${isDone ? 'completed' : ''}" id="milestone-card-${m.id}">
+                        <div class="timeline-status-icon" onclick="toggleMilestoneStatus('${m.id}')" title="Click to toggle status">
+                            ${isDone ? `
+                                <div class="circle-completed">
+                                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                </div>
+                            ` : `
+                                <div class="circle-pending"></div>
+                            `}
+                        </div>
+                        <div class="timeline-content">
+                            <div class="timeline-header-row">
+                                <div class="timeline-title">${escapeHtml(m.title)}</div>
+                                <div class="timeline-actions">
+                                    <button class="btn-action edit" onclick="editMilestone('${m.id}')" title="Edit Milestone">
+                                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                    </button>
+                                    <button class="btn-action delete" onclick="deleteMilestone('${m.id}')" title="Delete Milestone">
+                                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="timeline-date">${escapeHtml(m.date)}</div>
+                            <div class="timeline-desc">${escapeHtml(m.description || '')}</div>
+                            ${getMilestonePaymentCardHtml(m.id)}
+                        </div>
+                    </div>
+                `;
+                }).join('');
+            }
+
+            renderPaymentTable();
+        }
+
+        function formatBND(val) {
+            return 'BND ' + Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function openAddModal() {
+            document.getElementById('addMilestoneForm').reset();
+            document.getElementById('milestoneId').value = '';
+            const paySec = document.getElementById('milestoneModalPaymentSection');
+            if (paySec) paySec.style.display = 'none';
+            const addPaySec = document.getElementById('milestoneModalAddPaymentSection');
+            if (addPaySec) addPaySec.style.display = 'none';
+            document.getElementById('modalTitle').textContent = 'Add Milestone';
+            document.getElementById('btnSubmitMilestone').textContent = 'Add Milestone';
+            document.getElementById('milestoneModal').classList.add('open');
+            setTimeout(() => document.getElementById('milestoneName').focus(), 50);
+        }
+
+        function editMilestone(id) {
+            const milestone = allMilestones.find(m => String(m.id) === String(id));
+            if (!milestone) return;
+
+            document.getElementById('milestoneId').value = milestone.id;
+            document.getElementById('milestoneName').value = milestone.title || '';
+            document.getElementById('milestoneDesc').value = milestone.description || '';
+            document.getElementById('milestoneDate').value = toInputDateFormat(milestone.date);
+            document.getElementById('milestoneStatus').value = milestone.status || 'Pending';
+
+            // Show or hide linked Payment Milestone in modal
+            const linkedP = projectPayments.find(p => String(p.milestone_id) === String(milestone.id));
+            const paySec = document.getElementById('milestoneModalPaymentSection');
+            const addPaySec = document.getElementById('milestoneModalAddPaymentSection');
+            if (linkedP) {
+                if (paySec) {
+                    paySec.style.display = 'block';
+                    const eff = getEffectivePaymentStatus(linkedP);
+                    document.getElementById('modalLinkedPaymentTitle').textContent = (linkedP.title || 'Untitled') + ' (' + formatBND(linkedP.amount) + ') - ' + eff;
+                    document.getElementById('btnModalEditPayment').onclick = () => {
+                        closeModal();
+                        openEditPaymentModal(linkedP.id);
+                    };
+                }
+                if (addPaySec) addPaySec.style.display = 'none';
+            } else {
+                if (paySec) paySec.style.display = 'none';
+                if (addPaySec) {
+                    addPaySec.style.display = 'block';
+                    document.getElementById('btnModalAddPayment').onclick = () => {
+                        closeModal();
+                        openPaymentModal(milestone.id);
+                    };
+                }
+            }
+
+            document.getElementById('modalTitle').textContent = 'Edit Milestone';
+            document.getElementById('btnSubmitMilestone').textContent = 'Save Changes';
+            document.getElementById('milestoneModal').classList.add('open');
+            setTimeout(() => document.getElementById('milestoneName').focus(), 50);
+        }
+
+        async function deleteMilestone(id) {
+            if (!confirm('Are you sure you want to delete this milestone?')) return;
+            try {
+                const context = await getMilestoneContext();
+                const { data, error } = await db.from('milestones').delete()
+                    .eq('milestone_id', id).eq('project_id', context.project_id)
+                    .select('milestone_id').maybeSingle();
+                if (error) throw error;
+                if (!data) throw new Error('No matching milestone was deleted.');
+            } catch (err) {
+                console.error('Delete milestone error:', err);
+                alert('Milestone was not deleted from Supabase: ' + (err.message || err));
+                return;
+            }
+            allMilestones = allMilestones.filter(m => String(m.id) !== String(id));
+
+
+            let hasUnlinked = false;
+            projectPayments.forEach(p => {
+                if (String(p.milestone_id) === String(id)) {
+                    p.milestone_id = null;
+                    hasUnlinked = true;
+                }
+            });
+
+            if (hasUnlinked) {
+                saveProjectPaymentsToStorage(context.project_id);
+                // Persist unlinking to Supabase so it does not reappear on refresh
+                if (window.db) {
+                    window.db.from('payments')
+                        .update({ milestone_id: null })
+                        .eq('milestone_id', id)
+                        .eq('project_id', context.project_id)
+                        .then(({ error }) => {
+                            if (error) console.warn('Could not unlink payments in Supabase:', error);
+                        });
+                }
+            }
+            renderMilestones();
+        }
+
+        function closeModal() {
+            document.getElementById('milestoneModal').classList.remove('open');
+        }
+
+        function closeAddModal() {
+            closeModal();
+        }
+
+        function handleBackdropClick(e) {
+            if (e.target.id === 'milestoneModal') {
+                closeModal();
+            }
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeModal();
+        });
+
+        async function handleFormSubmit(e) {
+            e.preventDefault();
+            const id = document.getElementById('milestoneId').value;
+            const title = document.getElementById('milestoneName').value.trim();
+            const description = document.getElementById('milestoneDesc').value.trim();
+            const rawDate = document.getElementById('milestoneDate').value;
+            const status = document.getElementById('milestoneStatus').value;
+
+            if (!title) return;
+
+            const btn = document.getElementById('btnSubmitMilestone');
+            btn.disabled = true;
+
+            const milestoneData = {
+                milestone_name: title,
+                description,
+                due_date: rawDate || null,
+                status: milestoneStatusToDatabase(status),
+            };
+
+            try {
+                const context = await getMilestoneContext();
+                milestoneData.project_id = context.project_id;
+                if (id) {
+                    const { data, error } = await db.from('milestones').update(milestoneData)
+                        .eq('milestone_id', id).eq('project_id', context.project_id)
+                        .select().single();
+                    if (error) throw error;
+                    const idx = allMilestones.findIndex(m => String(m.id) === String(id));
+                    if (idx !== -1) allMilestones[idx] = normalizeMilestone(data);
+                } else {
+                    const { data, error } = await db.from('milestones').insert([milestoneData]).select().single();
+                    if (error) throw error;
+                    allMilestones.push(normalizeMilestone(data));
+                }
+                closeModal();
+                renderMilestones();
+            } catch (err) {
+                console.error('Save milestone error:', err);
+                alert('Error saving milestone: ' + (err.message || err));
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const edgeBtn = document.getElementById('sidebarEdgeToggle');
+            const backdrop = document.getElementById('sidebarBackdrop');
+            const isClosed = sidebar.classList.toggle('closed');
+            if (edgeBtn) {
+                edgeBtn.classList.toggle('closed', isClosed);
+                edgeBtn.setAttribute('title', isClosed ? 'Open Sidebar' : 'Collapse Sidebar');
+            }
+            if (backdrop) {
+                backdrop.classList.toggle('active', !isClosed && window.innerWidth <= 768);
+            }
+            localStorage.setItem('sidebar_closed', isClosed);
+        }
+
+        function closeSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const edgeBtn = document.getElementById('sidebarEdgeToggle');
+            const backdrop = document.getElementById('sidebarBackdrop');
+            sidebar.classList.add('closed');
+            if (edgeBtn) {
+                edgeBtn.classList.add('closed');
+                edgeBtn.setAttribute('title', 'Open Sidebar');
+            }
+            if (backdrop) backdrop.classList.remove('active');
+            localStorage.setItem('sidebar_closed', 'true');
+        }
+
+        function openSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const edgeBtn = document.getElementById('sidebarEdgeToggle');
+            const backdrop = document.getElementById('sidebarBackdrop');
+            sidebar.classList.remove('closed');
+            if (edgeBtn) {
+                edgeBtn.classList.remove('closed');
+                edgeBtn.setAttribute('title', 'Collapse Sidebar');
+            }
+            if (backdrop && window.innerWidth <= 768) backdrop.classList.add('active');
+            localStorage.setItem('sidebar_closed', 'false');
+        }
+
+        function populatePaymentMilestones() {
+            const select = document.getElementById('newPaymentMilestone');
+            if (!select || select.tagName !== 'SELECT') return;
+            const currentVal = select.value;
+            select.innerHTML = '<option value="">No milestone</option>' +
+                allMilestones.map(m => {
+                    const mId = m.milestone_id || m.id;
+                    const mTitle = m.milestone_name || m.title || ('Milestone #' + mId);
+                    return '<option value="' + mId + '">' + escapeHtml(mTitle) + '</option>';
+                }).join('');
+            select.value = currentVal;
+        }
+
+        function handlePaymentTimelineAutoRange() {
+            const start = document.getElementById('newPaymentTimelineStart')?.value;
+            const end = document.getElementById('newPaymentTimelineEnd')?.value;
+            const monthsInput = document.getElementById('newPaymentTimelineMonths');
+            if (monthsInput && (start || end)) {
+                monthsInput.value = formatTimelineRange(start, end);
+            }
+        }
+
+        function openPaymentModal(preselectedMilestoneId) {
+            const form = document.getElementById('addPaymentForm');
+            if (form) form.reset();
+            const editIdInput = document.getElementById('editPaymentId');
+            if (editIdInput) editIdInput.value = '';
+            const titleEl = document.getElementById('paymentModalTitle');
+            if (titleEl) titleEl.textContent = 'Add Payment Milestone';
+            const submitBtn = document.getElementById('btnSubmitPayment');
+            if (submitBtn) submitBtn.textContent = 'Add Payment Milestone';
+            const delBtn = document.getElementById('btnDeletePayment');
+            if (delBtn) delBtn.style.display = 'none';
+
+            populatePaymentMilestones();
+            if (preselectedMilestoneId) {
+                const msSelect = document.getElementById('newPaymentMilestone');
+                if (msSelect) msSelect.value = preselectedMilestoneId;
+            }
+            const statusSelect = document.getElementById('newPaymentStatus');
+            if (statusSelect) statusSelect.value = 'Pending';
+            const modal = document.getElementById('paymentModalOverlay');
+            if (modal) modal.classList.add('open');
+            setTimeout(() => {
+                const titleInput = document.getElementById('newPaymentTitle');
+                if (titleInput) titleInput.focus();
+            }, 50);
+        }
+
+        function openEditPaymentModal(paymentId) {
+            const p = projectPayments.find(item => String(item.id) === String(paymentId));
+            if (!p) return;
+
+            const form = document.getElementById('addPaymentForm');
+            if (form) form.reset();
+
+            const editIdInput = document.getElementById('editPaymentId');
+            if (editIdInput) editIdInput.value = p.id;
+            const titleEl = document.getElementById('paymentModalTitle');
+            if (titleEl) titleEl.textContent = 'Edit Payment Milestone';
+            const submitBtn = document.getElementById('btnSubmitPayment');
+            if (submitBtn) submitBtn.textContent = 'Update Payment Milestone';
+            const delBtn = document.getElementById('btnDeletePayment');
+            if (delBtn) delBtn.style.display = 'block';
+
+            populatePaymentMilestones();
+
+            document.getElementById('newPaymentTitle').value = p.title || '';
+            document.getElementById('newPaymentScheduleRef').value = p.schedule_ref || '';
+            document.getElementById('newPaymentPercent').value = (p.percent_value !== null && p.percent_value !== undefined) ? p.percent_value : '';
+            document.getElementById('newPaymentAmount').value = p.amount || '';
+            document.getElementById('newPaymentMilestone').value = p.milestone_id || '';
+            document.getElementById('newPaymentTimelineStart').value = p.timeline_start ? String(p.timeline_start).split('T')[0] : '';
+            document.getElementById('newPaymentTimelineEnd').value = p.timeline_end ? String(p.timeline_end).split('T')[0] : '';
+            document.getElementById('newPaymentTimelineMonths').value = p.timeline_months || '';
+            document.getElementById('newPaymentDueDate').value = p.due_date ? String(p.due_date).split('T')[0] : '';
+            document.getElementById('newPaymentStatus').value = p.status || 'Pending';
+            document.getElementById('newPaymentPaidDate').value = p.paid_date ? String(p.paid_date).split('T')[0] : '';
+            document.getElementById('newPaymentConditions').value = p.payment_conditions || '';
+            document.getElementById('newPaymentNotes').value = p.notes || '';
+
+            const modal = document.getElementById('paymentModalOverlay');
+            if (modal) modal.classList.add('open');
+            setTimeout(() => {
+                const titleInput = document.getElementById('newPaymentTitle');
+                if (titleInput) titleInput.focus();
+            }, 50);
+        }
+
+        function closePaymentModal() {
+            const modal = document.getElementById('paymentModalOverlay');
+            if (modal) modal.classList.remove('open');
+        }
+
+        function handlePaymentBackdropClick(e) {
+            if (e.target.id === 'paymentModalOverlay') {
+                closePaymentModal();
+            }
+        }
+
+        function handlePaymentStatusAutoDate() {
+            const status = document.getElementById('newPaymentStatus')?.value;
+            const paidInput = document.getElementById('newPaymentPaidDate');
+            if (paidInput && status === 'Paid' && !paidInput.value) {
+                paidInput.value = new Date().toISOString().split('T')[0];
+            }
+        }
+
+        async function handleDeleteCurrentPayment() {
+            const editId = document.getElementById('editPaymentId')?.value;
+            if (!editId) return;
+            if (!confirm('Are you sure you want to delete this payment?')) return;
+            try {
+                const context = await getMilestoneContext();
+                if (window.db) {
+                    try {
+                        await window.db.from('payments').delete().eq('id', editId);
+                    } catch (err) {
+                        console.warn('Could not delete from Supabase payments:', err);
+                    }
+                }
+                projectPayments = projectPayments.filter(p => String(p.id) !== String(editId));
+                saveProjectPaymentsToStorage(context.project_id);
+                closePaymentModal();
+                renderMilestones();
+            } catch (e) {
+                alert('Error deleting payment: ' + (e.message || e));
+            }
+        }
+
+        async function handlePaymentFormSubmit(e) {
+            e.preventDefault();
+            const editId = document.getElementById('editPaymentId')?.value;
+            const isEdit = Boolean(editId);
+
+            const title = (document.getElementById('newPaymentTitle')?.value || '').trim();
+            const amount = parseFloat(document.getElementById('newPaymentAmount')?.value) || 0;
+            const milestoneId = document.getElementById('newPaymentMilestone')?.value || null;
+            const dueDate = document.getElementById('newPaymentDueDate')?.value || null;
+            const status = document.getElementById('newPaymentStatus')?.value || 'Pending';
+            const paidDate = document.getElementById('newPaymentPaidDate')?.value || null;
+            const notes = (document.getElementById('newPaymentNotes')?.value || '').trim();
+
+            const scheduleRef = (document.getElementById('newPaymentScheduleRef')?.value || '').trim();
+            const timelineStart = document.getElementById('newPaymentTimelineStart')?.value || null;
+            const timelineEnd = document.getElementById('newPaymentTimelineEnd')?.value || null;
+            let timelineMonths = (document.getElementById('newPaymentTimelineMonths')?.value || '').trim();
+            if (!timelineMonths && (timelineStart || timelineEnd)) {
+                timelineMonths = formatTimelineRange(timelineStart, timelineEnd);
+            }
+            const percentRaw = parseFloat(document.getElementById('newPaymentPercent')?.value);
+            const percentVal = isNaN(percentRaw) ? null : percentRaw;
+            const conditions = (document.getElementById('newPaymentConditions')?.value || '').trim();
+
+            if (!title) {
+                alert('Please enter a payment title.');
+                return;
+            }
+
+            const btn = document.getElementById('btnSubmitPayment');
+            if (btn) btn.disabled = true;
+
+            try {
+                const context = await getMilestoneContext();
+
+                const paymentPayload = {
+                    project_id: context.project_id,
+                    milestone_id: milestoneId ? Number(milestoneId) : null,
+                    title: title,
+                    amount: amount,
+                    due_date: dueDate || timelineEnd || timelineStart || null,
+                    paid_date: paidDate,
+                    status: status,
+                    notes: notes,
+                    schedule_ref: scheduleRef,
+                    timeline_start: timelineStart,
+                    timeline_end: timelineEnd,
+                    timeline_months: timelineMonths,
+                    percent_value: percentVal,
+                    payment_conditions: conditions
+                };
+
+                if (isEdit) {
+                    if (window.db) {
+                        try {
+                            await window.db.from('payments').update(paymentPayload).eq('id', editId);
+                        } catch (err) {
+                            console.warn('Could not sync update to Supabase payments:', err);
+                        }
+                    }
+
+                    const idx = projectPayments.findIndex(p => String(p.id) === String(editId));
+                    if (idx !== -1) {
+                        projectPayments[idx] = { ...projectPayments[idx], ...paymentPayload, id: editId };
+                    }
+                    saveProjectPaymentsToStorage(context.project_id);
+
+                    closePaymentModal();
+                    renderMilestones();
+                } else {
+                    let insertedId = Date.now();
+                    if (window.db) {
+                        try {
+                            const { data, error } = await
+                                window.db.from('payments').insert([paymentPayload]).select();
+                            if (!error && data && data[0]) {
+                                insertedId = data[0].id;
+                            }
+                        } catch (err) {
+                            console.warn('Could not sync to supabase payments table, saving locally:', err);
+                        }
+                    }
+
+                    paymentPayload.id = insertedId;
+                    projectPayments.push(paymentPayload);
+                    saveProjectPaymentsToStorage(context.project_id);
+
+                    closePaymentModal();
+                    renderMilestones();
+                }
+            } catch (err) {
+                console.error('Error saving payment:', err);
+                alert('Failed to save payment: ' + (err.message || err));
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        }
+
+
+        function renderPaymentMetrics() {
+            let totalBilled = 0;
+            let received = 0;
+            let outstanding = 0;
+            let overdueCount = 0;
+
+            (projectPayments || []).forEach(p => {
+                const amt = Number(p.amount) || 0;
+                totalBilled += amt;
+                const effStatus = getEffectivePaymentStatus(p);
+                if (effStatus === 'Paid') {
+                    received += amt;
+                } else {
+                    outstanding += amt;
+                    if (effStatus === 'Overdue') {
+                        overdueCount++;
+                    }
+                }
+            });
+
+            const billedEl = document.getElementById('metricTotalBilled');
+            const recEl = document.getElementById('metricReceived');
+            const outEl = document.getElementById('metricOutstanding');
+            const overEl = document.getElementById('metricOverdue');
+
+            if (billedEl) billedEl.textContent = formatBND(totalBilled);
+            if (recEl) recEl.textContent = formatBND(received);
+            if (outEl) outEl.textContent = formatBND(outstanding);
+            if (overEl) overEl.textContent = overdueCount === 1 ? '1 payment' : overdueCount + ' payments';
+        }
+
+        async function markPaymentAsPaid(paymentId) {
+            const p = projectPayments.find(item => String(item.id) === String(paymentId));
+            if (!p) return;
+            const todayStr = new Date().toISOString().split('T')[0];
+            p.status = 'Paid';
+            p.paid_date = todayStr;
+
+            try {
+                const context = await getMilestoneContext();
+                if (window.db) {
+                    try {
+                        await window.db.from('payments').update({
+                            status: 'Paid',
+                            paid_date: todayStr
+                        }).eq('id', p.id);
+                    } catch (err) {
+                        console.warn('Could not update status in Supabase:', err);
+                    }
+                }
+                saveProjectPaymentsToStorage(context.project_id);
+                renderMilestones();
+            } catch (err) {
+                console.error('Error marking payment as paid:', err);
+            }
+        }
+
+        let paymentViewOffset = 0;
+        const WEEKS_PER_VIEW = 8;
+        let paymentViewFollowId = null;
+        let paymentViewNeedsFollow = true;
+
+        function navigatePaymentWeeks(delta) {
+            const allWeeks = getProjectPaymentRangeWeeks().weeks;
+            const maxOffset = Math.max(0, allWeeks.length - WEEKS_PER_VIEW);
+            paymentViewOffset = Math.max(0, Math.min(maxOffset, paymentViewOffset + (delta * WEEKS_PER_VIEW)));
+            renderPaymentTable();
+        }
+
+        function parseTimelineMonthsLabel(label) {
+            if (!label || typeof label !== 'string') return null;
+            const months = { JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5, JUL: 6, AUG: 7, SEP: 8, OCT: 9, NOV: 10, DEC: 11 };
+            const parts = label.split(/[–\-—]/).map(s => s.trim().toUpperCase());
+            if (parts.length === 1) {
+                const m = parts[0].match(/([A-Z]{3})\s+(\d{4})/);
+                if (m && months[m[1]] !== undefined) {
+                    const yr = parseInt(m[2], 10), mo = months[m[1]];
+                    return { start: new Date(yr, mo, 1), end: new Date(yr, mo + 1, 0) };
+                }
+            } else if (parts.length === 2) {
+                const m1 = parts[0].match(/([A-Z]{3})(?:\s+(\d{4}))?/);
+                const m2 = parts[1].match(/([A-Z]{3})\s+(\d{4})/);
+                if (m1 && m2 && months[m1[1]] !== undefined && months[m2[1]] !== undefined) {
+                    const yr2 = parseInt(m2[2], 10), mo2 = months[m2[1]];
+                    const yr1 = m1[2] ? parseInt(m1[2], 10) : yr2, mo1 = months[m1[1]];
+                    return { start: new Date(yr1, mo1, 1), end: new Date(yr2, mo2 + 1, 0) };
+                }
+            }
+            return null;
+        }
+
+        function getPaymentTimelineRange(p) {
+            if (!p) return null;
+            if (p.timeline_start && p.timeline_end) {
+                const s = new Date(String(p.timeline_start).split('T')[0] + 'T00:00:00');
+                const e = new Date(String(p.timeline_end).split('T')[0] + 'T00:00:00');
+                if (!isNaN(s.getTime()) && !isNaN(e.getTime())) {
+                    return s <= e ? { start: s, end: e } : { start: e, end: s };
+                }
+            }
+            if (p.timeline_months) {
+                const range = parseTimelineMonthsLabel(p.timeline_months);
+                if (range) return range;
+            }
+            const dateStr = (p.status === 'Paid' && p.paid_date) ? p.paid_date : p.due_date;
+            if (dateStr) {
+                const d = new Date(String(dateStr).split('T')[0] + 'T00:00:00');
+                if (!isNaN(d.getTime())) return { start: d, end: d };
+            }
+            return null;
+        }
+
+        function getProjectPaymentRangeWeeks() {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            const paymentDates = (projectPayments || []).flatMap(p => {
+                const range = getPaymentTimelineRange(p);
+                if (range) return [range.start, range.end];
+                const markerDate = (getEffectivePaymentStatus(p) === 'Paid' && p.paid_date) ? p.paid_date : p.due_date;
+                if (markerDate) {
+                    const d = new Date(String(markerDate).split('T')[0] + 'T00:00:00');
+                    if (!isNaN(d.getTime())) return [d];
+                }
+                return [];
+            });
+
+            (allMilestones || []).forEach(m => {
+                if (m.date) {
+                    const d = new Date(String(m.date).split('T')[0] + 'T00:00:00');
+                    if (!isNaN(d.getTime())) paymentDates.push(d);
+                }
+            });
+
+            let rangeStart = today;
+            paymentDates.forEach(d => { if (d < rangeStart) rangeStart = d; });
+
+            let rangeEnd = new Date(today);
+            paymentDates.forEach(d => { if (d > rangeEnd) rangeEnd = d; });
+            rangeEnd = new Date(rangeEnd.getTime() + (42 * 24 * 60 * 60 * 1000));
+
+            const start = new Date(rangeStart);
+            const dayOfWeek = (start.getDay() + 6) % 7;
+            start.setDate(start.getDate() - dayOfWeek);
+
+            const weeks = [];
+            let weekNum = 1;
+            const columnDate = new Date(start);
+            while (columnDate <= rangeEnd || weeks.length < WEEKS_PER_VIEW) {
+                const weekEnd = new Date(columnDate);
+                weekEnd.setDate(weekEnd.getDate() + 6);
+                const fmt = d => String(d.getDate()).padStart(2, '0');
+                const mShort = d => d.toLocaleDateString('en-US', { month: 'short' });
+                weeks.push({
+                    weekNum: weekNum++,
+                    start: new Date(columnDate),
+                    end: new Date(weekEnd),
+                    label: mShort(columnDate) + ' ' + fmt(columnDate) + '-' + fmt(weekEnd)
+                });
+                columnDate.setDate(columnDate.getDate() + 7);
+            }
+            return { weeks, rangeStart, rangeEnd };
+        }
+
+        function renderPaymentTable() {
+            const thead = document.getElementById('paymentMilestoneHead');
+            const tbody = document.getElementById('paymentMilestoneTableBody') || document.getElementById('paymentTableBody');
+            if (!tbody) return;
+
+            renderPaymentMetrics();
+
+            // Render Header: Clean Payment Milestone table columns
+            if (thead) {
+                let headHtml = '<tr>';
+                headHtml += '<th style="width:25%; text-align:left; padding:10px 14px;">MILESTONE DESCRIPTION</th>';
+                headHtml += '<th class="col-ref" style="width:120px;">Schedule H. Ref.</th>';
+                headHtml += '<th class="col-time" style="width:150px;">Timeline</th>';
+                headHtml += '<th class="col-pct" style="width:70px; text-align:center;">%</th>';
+                headHtml += '<th class="col-amt" style="width:130px; text-align:right;">Amount (BND)</th>';
+                headHtml += '<th class="col-cond" style="text-align:left;">Payment Conditions &amp; Deliverables</th>';
+                headHtml += '<th class="col-actions" style="width:90px; text-align:center;">Actions</th>';
+                headHtml += '</tr>';
+                thead.innerHTML = headHtml;
+            }
+
+            if (!projectPayments || projectPayments.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:32px; color:#94a3b8;">No payment milestones scheduled yet. Click "+ Add Payment Milestone" to create one.</td></tr>';
+                return;
+            }
+
+            const milestoneMap = {};
+            (allMilestones || []).forEach(m => {
+                const mId = String(m.milestone_id || m.id);
+                milestoneMap[mId] = m.milestone_name || m.title || '';
+            });
+
+            // Sort payments: earliest due_date / timeline_start
+            const payments = projectPayments.slice().sort((a, b) => {
+                const da = a.timeline_start || a.due_date || '9999-99-99';
+                const db = b.timeline_start || b.due_date || '9999-99-99';
+                const cmp = String(da).localeCompare(String(db));
+                if (cmp !== 0) return cmp;
+                // Secondary sort: Schedule Ref, then numeric/string ID for deterministic ordering
+                const refA = String(a.schedule_ref || '');
+                const refB = String(b.schedule_ref || '');
+                if (refA || refB) return refA.localeCompare(refB);
+                return String(a.id || '').localeCompare(String(b.id || ''));
+            });
+
+            let rowsHtml = '';
+            payments.forEach((p, idx) => {
+                const effStatus = getEffectivePaymentStatus(p);
+                const mKey = p.milestone_id != null ? String(p.milestone_id) : '';
+                const milestoneName = mKey ? (milestoneMap[mKey] || '') : '';
+                const amountFmt = formatBND(p.amount);
+                const timelineDisplay = p.timeline_months || formatTimelineRange(p.timeline_start, p.timeline_end) || formatFullDate(p.due_date);
+                const percentDisplay = (p.percent_value !== null && p.percent_value !== undefined && p.percent_value !== '' && !isNaN(p.percent_value))
+                    ? Number(p.percent_value).toFixed(1) + '%'
+                    : '';
+
+                let paidSubtext = '';
+                if (effStatus === 'Paid' && p.paid_date) {
+                    paidSubtext = '<div style="font-size:11px; color:#64748b; margin-top:2px;">paid ' + escapeHtml(formatFullDate(p.paid_date)) + '</div>';
+                } else if (effStatus === 'Overdue') {
+                    paidSubtext = '<div style="font-size:11px; color:#b92a1b; font-weight:600; margin-top:2px;">Overdue</div>';
+                }
+
+                rowsHtml += '<tr id="payment-row-' + p.id + '">';
+                // 1. Milestone Description
+                rowsHtml += '<td class="col-desc" style="padding:10px 14px;" title="' + escapeHtml(p.title) + '">' +
+                    '<div style="font-weight:600; color:#1e293b; font-size:13.5px;">' + (idx + 1) + '. ' + escapeHtml(p.title) + '</div>' +
+                    (milestoneName ? '<div><a href="#milestone-card-' + p.milestone_id + '" onclick="scrollToMilestone(\'' + p.milestone_id + '\'); return false;" class="milestone-link-badge" title="Jump to linked milestone in timeline">milestone: ' + escapeHtml(milestoneName) + '</a></div>' : '') +
+                    '</td>';
+                // 2. Schedule H. Ref.
+                rowsHtml += '<td class="col-ref" style="padding:10px 12px; color:#475569;">' + escapeHtml(p.schedule_ref || '') + '</td>';
+                // 3. Timeline
+                rowsHtml += '<td class="col-time" style="padding:10px 12px;">' +
+                    '<div style="font-weight:500; color:' + (effStatus === 'Overdue' ? '#b92a1b' : '#334155') + ';">' + escapeHtml(timelineDisplay) + '</div>' +
+                    paidSubtext +
+                    '</td>';
+                // 4. %
+                rowsHtml += '<td class="col-pct" style="padding:10px 12px; text-align:center; font-weight:600; color:#475569;">' + escapeHtml(percentDisplay) + '</td>';
+                // 5. Amount (BND)
+                rowsHtml += '<td class="col-amt" style="padding:10px 12px; text-align:right; font-weight:700; color:#0f172a;">' + amountFmt + '</td>';
+                // 6. Payment Conditions & Deliverables
+                rowsHtml += '<td class="col-cond" style="padding:10px 12px; color:#475569;" title="' + escapeHtml(p.payment_conditions || p.notes || '') + '">' + escapeHtml(p.payment_conditions || p.notes || '') + '</td>';
+
+                // 7. Actions
+                rowsHtml += '<td class="col-actions" style="padding:10px 12px; text-align:center;">' +
+                    '<div style="display:inline-flex; align-items:center; gap:5px;">' +
+                    '<button type="button" class="btn-table-edit" onclick="openEditPaymentModal(\'' + p.id + '\')">Edit</button>' +
+                    '<button type="button" class="btn-table-delete" onclick="deletePaymentFromTable(\'' + p.id + '\')" title="Delete Payment">✕</button>' +
+                    '</div>' +
+                    '</td>';
+                rowsHtml += '</tr>';
+            });
+
+            tbody.innerHTML = rowsHtml;
+        }
+
+        async function deletePaymentFromTable(paymentId) {
+            if (!confirm('Are you sure you want to delete this payment?')) return;
+            try {
+                const context = await getMilestoneContext();
+                if (window.db) {
+                    try {
+                        await window.db.from('payments').delete().eq('id', paymentId);
+                    } catch (err) {
+                        console.warn('Could not delete from Supabase payments:', err);
+                    }
+                }
+                projectPayments = projectPayments.filter(p => String(p.id) !== String(paymentId));
+                saveProjectPaymentsToStorage(context.project_id);
+                renderMilestones();
+            } catch (e) {
+                alert('Error deleting payment: ' + (e.message || e));
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            if (window.authReady) {
+                try {
+                    await window.authReady;
+                } catch (e) {
+                    return;
+                }
+            }
+            // Sync project title in sidebar from localStorage
+            (function () {
+                try {
+                    const ap = localStorage.getItem('active_project');
+                    if (ap) {
+                        const proj = JSON.parse(ap);
+                        const brandEl = document.getElementById('sidebar-project-title');
+                        if (brandEl && proj.title) brandEl.textContent = proj.title;
+                    }
+                } catch (e) { }
+            })();
+            allMilestones = [];
+            renderMilestones();
+
+
+
+
+
+            try {
+                const context = await getMilestoneContext();
+                if (context && context.project_id) {
+                    await loadProjectPayments(context.project_id);
+                }
+                const { data, error } = await db.from('milestones').select('*')
+                    .eq('project_id', context.project_id)
+                    .order('milestone_id', { ascending: true });
+                if (error) throw error;
+                allMilestones = (data || []).map(normalizeMilestone);
+                renderMilestones();
+            } catch (err) {
+                console.error('Load milestones error:', err);
+                alert('Milestones could not be loaded from Supabase: ' + (err.message || err));
+            }
+            if (localStorage.getItem('sidebar_closed') === 'true' && window.innerWidth > 768) {
+                closeSidebar();
+            }
+            // Listen for cross-tab or timeline.html updates to payments
+            window.addEventListener('storage', async () => {
+                try {
+                    const context = await getMilestoneContext();
+                    if (context && context.project_id) {
+                        await loadProjectPayments(context.project_id);
+                        renderMilestones();
+                    }
+                } catch (err) { }
+            });
+
+            // Smooth scroll to payment section or row if hash present
+            if (window.location.hash) {
+                setTimeout(() => {
+                    const targetEl = document.querySelector(window.location.hash);
+                    if (targetEl) targetEl.scrollIntoView({ behavior: 'smooth' });
+                }, 300);
+            }
+
+            // Reveal page after initial render
+            if (typeof window.revealPage === 'function') { window.revealPage(); }
+        });
+
+
+
+
+
+
+    </script>
+    <div class="modal-overlay" id="paymentModalOverlay" onclick="handlePaymentBackdropClick(event)">
+        <div class="modal-card payment-modal-card">
+            <div class="modal-header">
+                <div
+                    style="max-width: 1080px; width: 100%; margin: 0 auto; display: flex; justify-content: space-between; align-items: center;">
+                    <h2 class="modal-title" id="paymentModalTitle" style="font-size: 20px; font-weight: 700;">Add
+                        Payment Milestone</h2>
+                    <button class="btn-modal-close" onclick="closePaymentModal()" type="button"
+                        title="Close (Esc)">&times;</button>
+                </div>
+            </div>
+            <form id="addPaymentForm" onsubmit="handlePaymentFormSubmit(event)"
+                style="display:flex; flex-direction:column; flex:1; min-height:0; overflow:hidden;">
+                <div class="modal-body-scroll">
+                    <div style="max-width: 1080px; width: 100%; margin: 0 auto;">
+                        <input type="hidden" id="editPaymentId" value="">
+
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:18px;">
+                            <!-- Payment Title -->
+                            <div class="form-group" style="grid-column: 1 / -1; margin-bottom: 0;">
+                                <label class="form-label" for="newPaymentTitle">Payment Milestone Title *</label>
+                                <input class="form-input" type="text" id="newPaymentTitle"
+                                    placeholder="e.g. Hardware procurement" required>
+                            </div>
+
+                            <!-- Linked Milestone -->
+                            <div class="form-group" style="grid-column: 1 / -1; margin-bottom: 0;">
+                                <label class="form-label" for="newPaymentMilestone">Linked Milestone</label>
+                                <select class="form-select" id="newPaymentMilestone">
+                                    <option value="">-- None / General --</option>
+                                </select>
+                            </div>
+
+                            <!-- Schedule Ref, %, Amount (BND) (3 columns) -->
+                            <div
+                                style="grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 14px;">
+                                <div class="form-group" style="margin-bottom: 0;">
+                                    <label class="form-label" for="newPaymentScheduleRef">Schedule H. Ref.</label>
+                                    <input class="form-input" type="text" id="newPaymentScheduleRef"
+                                        placeholder="e.g. Schedule H 1.1">
+                                </div>
+                                <div class="form-group" style="margin-bottom: 0;">
+                                    <label class="form-label" for="newPaymentPercent">%</label>
+                                    <input class="form-input" type="number" id="newPaymentPercent" step="0.1" min="0"
+                                        max="100" placeholder="e.g. 5.0">
+                                </div>
+                                <div class="form-group" style="margin-bottom: 0;">
+                                    <label class="form-label" for="newPaymentAmount">Amount (BND) *</label>
+                                    <input class="form-input" type="number" id="newPaymentAmount" step="0.01" min="0"
+                                        placeholder="0.00" required>
+                                </div>
+                            </div>
+
+                            <!-- Timeline (Start, End, Display Range) -->
+                            <div
+                                style="grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 14px;">
+                                <div class="form-group" style="margin-bottom: 0;">
+                                    <label class="form-label" for="newPaymentTimelineStart">Timeline Start</label>
+                                    <input class="form-input" type="date" id="newPaymentTimelineStart"
+                                        onchange="handlePaymentTimelineAutoRange()">
+                                </div>
+                                <div class="form-group" style="margin-bottom: 0;">
+                                    <label class="form-label" for="newPaymentTimelineEnd">Timeline End</label>
+                                    <input class="form-input" type="date" id="newPaymentTimelineEnd"
+                                        onchange="handlePaymentTimelineAutoRange()">
+                                </div>
+                                <div class="form-group" style="margin-bottom: 0;">
+                                    <label class="form-label" for="newPaymentTimelineMonths">Timeline Range
+                                        Label</label>
+                                    <input class="form-input" type="text" id="newPaymentTimelineMonths"
+                                        placeholder="e.g. OCT – NOV 2026">
+                                </div>
+                            </div>
+
+                            <!-- Due Date, Status, Paid Date Row -->
+                            <div
+                                style="grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px;">
+                                <div class="form-group" style="margin-bottom: 0;">
+                                    <label class="form-label" for="newPaymentDueDate">Due Date</label>
+                                    <input class="form-input" type="date" id="newPaymentDueDate">
+                                </div>
+                                <div class="form-group" style="margin-bottom: 0;">
+                                    <label class="form-label" for="newPaymentStatus">Status</label>
+                                    <select class="form-select" id="newPaymentStatus"
+                                        onchange="handlePaymentStatusAutoDate()">
+                                        <option value="Pending" selected>Pending</option>
+                                        <option value="Paid">Paid</option>
+                                        <option value="Overdue">Overdue</option>
+                                    </select>
+                                </div>
+                                <div class="form-group" style="margin-bottom: 0;">
+                                    <label class="form-label" for="newPaymentPaidDate">Paid Date</label>
+                                    <input class="form-input" type="date" id="newPaymentPaidDate">
+                                </div>
+                            </div>
+
+                            <!-- Payment Conditions & Deliverables -->
+                            <div class="form-group" style="grid-column: 1 / -1; margin-bottom: 0;">
+                                <label class="form-label" for="newPaymentConditions">Payment Conditions &amp;
+                                    Deliverables</label>
+                                <textarea class="form-input" id="newPaymentConditions" rows="3"
+                                    placeholder="Deliverables, acceptance criteria, invoice reference..."></textarea>
+                            </div>
+
+                            <!-- Notes -->
+                            <div class="form-group" style="grid-column: 1 / -1; margin-bottom: 0;">
+                                <label class="form-label" for="newPaymentNotes">Internal Notes</label>
+                                <textarea class="form-input" id="newPaymentNotes" rows="3"
+                                    placeholder="Additional internal notes..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Submit / Delete Footer -->
+                <div class="modal-footer">
+                    <div
+                        style="max-width: 1080px; width: 100%; margin: 0 auto; display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <button type="button" class="btn-delete-payment" id="btnDeletePayment"
+                                style="display:none; padding:10px 18px; background:#fee2e2; color:#dc2626; border:1px solid #fecaca; border-radius:var(--radius-md); font-weight:600; font-size:14px; cursor:pointer;"
+                                onclick="handleDeleteCurrentPayment()">Delete Payment</button>
+                        </div>
+                        <div style="display:flex; gap:10px; align-items:center;">
+                            <button type="button" class="btn-cancel" onclick="closePaymentModal()"
+                                style="padding: 10px 18px; background: #ffffff; border: 1px solid var(--border); border-radius: var(--radius-md); font-weight: 600; font-size: 14px; color: var(--text-muted); cursor: pointer;">Cancel</button>
+                            <button type="submit" class="btn-submit-payment" id="btnSubmitPayment">Add Payment
+                                Milestone</button>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="notifications.js"></script>
+    <script src="utils/audit-log.js"></script>
+</body>
+
+</html>

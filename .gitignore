@@ -1,0 +1,7 @@
+.vercel
+.env*
+node_modules/
+server.key
+server.cert
+server.log
+scratch/

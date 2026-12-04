@@ -1,0 +1,11 @@
+{
+  "name": "project-hub-portal",
+  "version": "1.0.0",
+  "private": true,
+  "devDependencies": {
+    "supabase": "^3.0.0"
+  },
+  "dependencies": {
+    "nodemailer": "^10.6.0"
+  }
+}

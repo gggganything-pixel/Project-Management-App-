@@ -1,0 +1,2363 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Issues - Project Management</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <!-- Supabase JS SDK & Central Auth Guard (loaded in head for immediate protection) -->
+    <script src="supabase.js"></script>
+    <script src="/api/public-config"></script>
+    <script src="config.js"></script>
+    <script src="auth-guard.js"></script>
+    <style>
+        :root {
+            --sidebar-bg: #0c2d48;
+            --sidebar-hover: #145da0;
+            --sidebar-active: #0e86d4;
+            --sidebar-text: #b1d4e0;
+            --sidebar-text-active: #ffffff;
+            --bg: #f8fafc;
+            --surface: #ffffff;
+            --border: #e2e8f0;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --primary: #0b5d73;
+            --primary-hover: #084758;
+            --radius-lg: 14px;
+            --radius-md: 10px;
+            --radius-sm: 6px;
+            --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ── Sidebar ── */
+        aside.sidebar {
+            width: 260px;
+            background-color: var(--sidebar-bg);
+            color: var(--sidebar-text);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            flex-shrink: 0;
+            min-height: 100vh;
+            border-right: 1px solid rgba(255, 255, 255, 0.06);
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            overflow-y: auto;
+            z-index: 50;
+            transition: margin-left 0.25s ease, transform 0.25s ease;
+        }
+
+        aside.sidebar.closed {
+            margin-left: -260px;
+        }
+
+        .sidebar-header-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 18px;
+        }
+
+        .sidebar-header-row .back-projects-link {
+            margin-bottom: 0;
+        }
+
+        .btn-close-sidebar {
+            background: transparent;
+            border: none;
+            color: var(--sidebar-text);
+            cursor: pointer;
+            padding: 4px;
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: color 0.15s, background-color 0.15s;
+        }
+
+        .btn-close-sidebar:hover {
+            color: #ffffff;
+            background-color: var(--sidebar-hover);
+        }
+
+        /* Sits directly on the edge/border of the sidebar */
+        .sidebar-edge-toggle {
+            position: fixed;
+            top: 22px;
+            left: 246px;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background-color: var(--sidebar-bg);
+            border: 1.5px solid rgba(255, 255, 255, 0.2);
+            color: var(--sidebar-text);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 60;
+            transition: left 0.25s ease, background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+        }
+
+        .sidebar-edge-toggle:hover {
+            background-color: var(--primary);
+            color: #ffffff;
+            border-color: var(--primary);
+        }
+
+        .sidebar-edge-toggle svg {
+            transition: transform 0.25s ease;
+        }
+
+        .sidebar-edge-toggle.closed {
+            left: 12px;
+            background-color: #1e293b;
+            color: #ffffff;
+        }
+
+        .sidebar-edge-toggle.closed svg {
+            transform: rotate(180deg);
+        }
+
+        .sidebar-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background-color: rgba(15, 23, 42, 0.45);
+            backdrop-filter: blur(2px);
+            z-index: 45;
+        }
+
+        .sidebar-top {
+            padding: 24px 20px;
+        }
+
+        .back-projects-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: #64748b;
+            text-decoration: none;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            margin-bottom: 18px;
+            transition: color 0.15s ease;
+        }
+
+        .back-projects-link:hover {
+            color: #cbd5e1;
+        }
+
+        .sidebar-brand {
+            color: #fff;
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 28px;
+        }
+
+        .nav-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .nav-item a {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 14px;
+            color: var(--sidebar-text);
+            text-decoration: none;
+            font-size: 13.5px;
+            font-weight: 500;
+            border-radius: var(--radius-md);
+            transition: all 0.15s ease;
+        }
+
+        .nav-item a svg {
+            width: 18px;
+            height: 18px;
+            flex-shrink: 0;
+        }
+
+        .nav-item a:hover {
+            color: #fff;
+            background-color: var(--sidebar-hover);
+        }
+
+        .nav-item.active a {
+            color: var(--sidebar-text-active);
+            background-color: var(--sidebar-active);
+            font-weight: 600;
+        }
+
+        .sidebar-bottom {
+            padding: 18px 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.07);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            width: 100%;
+        }
+
+        .avatar {
+            width: 34px;
+            height: 34px;
+            background-color: #334155;
+            color: #fff;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 13px;
+        }
+
+        .user-name {
+            color: #f1f5f9;
+            font-size: 13px;
+            font-weight: 600;
+            flex: 1;
+        }
+
+        .btn-sidebar-logout {
+            background: transparent;
+            border: none;
+            color: #64748b;
+            cursor: pointer;
+            padding: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 6px;
+            transition: all 0.15s ease;
+        }
+
+        .btn-sidebar-logout:hover {
+            color: #ef4444;
+            background-color: rgba(239, 68, 68, 0.1);
+        }
+
+        .btn-sidebar-logout svg {
+            width: 18px;
+            height: 18px;
+        }
+
+        /* ── Main Content ── */
+        main.main-content {
+            flex: 1;
+            padding: 36px 48px 60px;
+            max-width: 100%;
+        }
+
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        .page-title {
+            font-size: 26px;
+            font-weight: 700;
+            color: var(--text-main);
+            letter-spacing: -0.01em;
+        }
+
+        .btn-add-task {
+            background-color: var(--primary);
+            color: #fff;
+            border: none;
+            padding: 11px 22px;
+            font-size: 14px;
+            font-weight: 600;
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-family: inherit;
+            transition: background-color 0.2s ease, transform 0.1s ease;
+        }
+
+        .btn-add-task:hover {
+            background-color: var(--primary-hover);
+            transform: translateY(-1px);
+        }
+
+        /* ── Search Bar ── */
+        .search-wrap {
+            margin-bottom: 20px;
+        }
+
+        .search-inner {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            width: 280px;
+        }
+
+        .search-inner svg {
+            position: absolute;
+            left: 12px;
+            width: 16px;
+            height: 16px;
+            color: #94a3b8;
+        }
+
+        .search-inner input {
+            width: 100%;
+            padding: 9px 14px 9px 36px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            font-size: 13.5px;
+            font-family: inherit;
+            color: var(--text-main);
+            background: #fff;
+            outline: none;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .search-inner input::placeholder {
+            color: #94a3b8;
+        }
+
+        .search-inner input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(11, 93, 115, 0.1);
+        }
+
+        /* ── Task Table Card ── */
+        .table-card {
+            background: #fff;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-card);
+            overflow: hidden;
+        }
+
+        .task-table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+        }
+
+        .task-table thead tr {
+            border-bottom: 1px solid var(--border);
+        }
+
+        .task-table th {
+            font-size: 12px;
+            color: var(--text-muted);
+            padding: 13px 18px;
+            font-weight: 600;
+            letter-spacing: 0.01em;
+            background: #fff;
+        }
+
+        .task-table td {
+            padding: 16px 18px;
+            font-size: 13.5px;
+            color: var(--text-main);
+            border-bottom: 1px solid #f1f5f9;
+            vertical-align: middle;
+        }
+
+        .task-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .task-table tbody tr {
+            transition: background-color 0.12s ease;
+        }
+
+        .task-table tbody tr:hover {
+            background-color: #f8fafc;
+        }
+
+        .task-name {
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        /* Priority badges */
+        .badge-priority {
+            display: inline-flex;
+            align-items: center;
+            padding: 3px 11px;
+            border-radius: 9999px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .badge-priority.high {
+            background: #fff3e4;
+            color: #ea6f1a;
+        }
+
+        .badge-priority.critical {
+            background: #fee2e2;
+            color: #dc2626;
+        }
+
+        .badge-priority.medium {
+            background: #fef9c3;
+            color: #ca8a04;
+        }
+
+        .badge-priority.low {
+            background: #dcfce7;
+            color: #16a34a;
+        }
+
+        /* Status badges */
+        .badge-status {
+            display: inline-flex;
+            align-items: center;
+            padding: 3px 11px;
+            border-radius: 9999px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .badge-status.open {
+            background: #fee2e2;
+            color: #dc2626;
+        }
+
+        .badge-status.resolved {
+            background: #dcfce7;
+            color: #15803d;
+        }
+
+        /* Action icon buttons */
+        .action-cell {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-icon {
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            padding: 5px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.15s ease;
+            color: #94a3b8;
+        }
+
+        .btn-icon svg {
+            width: 16px;
+            height: 16px;
+        }
+
+        .btn-icon.edit:hover {
+            background: #e0f2fe;
+            color: #0369a1;
+        }
+
+        .btn-icon.delete:hover {
+            background: #fee2e2;
+            color: #dc2626;
+        }
+
+        /* Empty state */
+        .empty-state {
+            text-align: center;
+            padding: 60px 24px;
+            color: var(--text-muted);
+        }
+
+        .empty-state svg {
+            width: 48px;
+            height: 48px;
+            margin-bottom: 12px;
+            opacity: 0.35;
+        }
+
+        .empty-state p {
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        /* ── Add/Edit Modal ── */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.45);
+            backdrop-filter: blur(3px);
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-overlay.open {
+            display: flex;
+        }
+
+        .modal-card {
+            background: #fff;
+            width: 100%;
+            max-width: 560px;
+            border-radius: var(--radius-lg);
+            padding: 32px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+            max-height: 90vh;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        .modal-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        .modal-title {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .btn-close-modal {
+            background: transparent;
+            border: none;
+            font-size: 22px;
+            color: var(--text-muted);
+            cursor: pointer;
+            line-height: 1;
+            padding: 2px 6px;
+        }
+
+        .btn-close-modal:hover {
+            color: var(--text-main);
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-bottom: 18px;
+        }
+
+        .form-group label {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 10px 14px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            font-size: 14px;
+            font-family: inherit;
+            color: var(--text-main);
+            outline: none;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+            background: #fff;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(11, 93, 115, 0.1);
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        .progress-display {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--primary);
+            text-align: right;
+        }
+
+        .progress-slider {
+            width: 100%;
+            -webkit-appearance: none;
+            appearance: none;
+            height: 8px;
+            border-radius: 9999px;
+            background: #e2e8f0;
+            outline: none;
+            cursor: pointer;
+            margin-top: 8px;
+        }
+
+        .progress-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #fff;
+            border: 3px solid var(--primary);
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+            cursor: pointer;
+            transition: transform 0.1s ease;
+        }
+
+        .progress-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+
+        #completion-label {
+            font-size: 13.5px;
+            font-weight: 600;
+            color: var(--text-main);
+            display: block;
+            margin-bottom: 2px;
+        }
+
+        #completion-label strong {
+            color: var(--primary);
+            font-weight: 700;
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 80px;
+            line-height: 1.55;
+        }
+
+        .btn-save-task {
+            width: 100%;
+            background-color: var(--primary);
+            color: #fff;
+            border: none;
+            padding: 14px;
+            font-size: 15px;
+            font-weight: 600;
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            margin-top: 10px;
+            font-family: inherit;
+            letter-spacing: 0.01em;
+            transition: background-color 0.2s ease, transform 0.1s ease;
+        }
+
+        .btn-save-task:hover {
+            background-color: var(--primary-hover);
+            transform: translateY(-1px);
+        }
+
+        @media (max-width: 768px) {
+            body {
+                flex-direction: column;
+            }
+
+            aside.sidebar {
+                width: 100%;
+                height: auto;
+                min-height: unset;
+                position: relative;
+            }
+
+            main.main-content {
+                padding: 20px;
+            }
+
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+
+            .search-inner {
+                width: 100%;
+            }
+        }
+
+
+        .btn-upload {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 14px;
+            background: #f8fafc;
+            border: 1px dashed #cbd5e1;
+            border-radius: 8px;
+            font-size: 13.5px;
+            font-weight: 500;
+            color: #475569;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            font-family: inherit;
+        }
+
+        .btn-upload:hover {
+            background-color: #e2e8f0;
+            border-color: #94a3b8;
+            color: #0f172a;
+        }
+
+        .attachment-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #f1f5f9;
+            padding: 5px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            color: #0b5d73;
+            font-weight: 600;
+            text-decoration: none;
+            border: 1px solid #cbd5e1;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            max-width: 180px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .attachment-pill:hover {
+            background-color: #e0f2fe;
+            border-color: #0284c7;
+            color: #0369a1;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+        }
+
+        /* Form attachment card */
+        .form-attachment-card {
+            margin-top: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            padding: 10px 14px;
+            border-radius: 8px;
+        }
+
+        .attachment-info-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .attachment-icon-badge {
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            background: #e0f2fe;
+            color: #0284c7;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            flex-shrink: 0;
+            overflow: hidden;
+        }
+
+        .attachment-icon-badge img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .attachment-meta {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .attachment-name {
+            font-size: 13px;
+            font-weight: 600;
+            color: #0f172a;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 220px;
+        }
+
+        .attachment-size {
+            font-size: 11px;
+            color: #64748b;
+        }
+
+        .attachment-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        .btn-view-att {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: #0b5d73;
+            color: #ffffff;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+
+        .btn-view-att:hover {
+            background: #084353;
+        }
+
+        .btn-download-att {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: #f1f5f9;
+            color: #334155;
+            border: 1px solid #cbd5e1;
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            text-decoration: none;
+        }
+
+        .btn-download-att:hover {
+            background: #e2e8f0;
+            color: #0f172a;
+        }
+
+        .btn-remove-att {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            background: #fee2e2;
+            color: #b91c1c;
+            border: 1px solid #fecaca;
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .btn-remove-att:hover {
+            background: #fecaca;
+            color: #991b1b;
+        }
+
+        /* Attachment Viewer Modal */
+        .attachment-viewer-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.75);
+            backdrop-filter: blur(4px);
+            z-index: 10000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease;
+            padding: 20px;
+        }
+
+        .attachment-viewer-overlay.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .attachment-viewer-card {
+            background: #ffffff;
+            border-radius: 14px;
+            width: 100%;
+            max-width: 860px;
+            max-height: 90vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+            border: 1px solid #e2e8f0;
+            transform: scale(0.96);
+            transition: transform 0.2s ease;
+        }
+
+        .attachment-viewer-overlay.open .attachment-viewer-card {
+            transform: scale(1);
+        }
+
+        .attachment-viewer-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 20px;
+            border-bottom: 1px solid #e2e8f0;
+            background: #ffffff;
+            flex-shrink: 0;
+        }
+
+        .attachment-viewer-title-box {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+
+        .attachment-viewer-icon {
+            font-size: 22px;
+            flex-shrink: 0;
+        }
+
+        .attachment-viewer-filename {
+            font-size: 15px;
+            font-weight: 700;
+            color: #0f172a;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 360px;
+        }
+
+        .attachment-viewer-filesize {
+            font-size: 12px;
+            color: #64748b;
+        }
+
+        .attachment-viewer-header-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        .btn-viewer-action {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            text-decoration: none;
+            background: #f1f5f9;
+            color: #334155;
+            border: 1px solid #cbd5e1;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .btn-viewer-action:hover {
+            background: #e2e8f0;
+            color: #0f172a;
+        }
+
+        .btn-viewer-close {
+            background: none;
+            border: none;
+            font-size: 24px;
+            line-height: 1;
+            color: #64748b;
+            cursor: pointer;
+            padding: 4px 8px;
+            border-radius: 6px;
+            transition: all 0.15s ease;
+        }
+
+        .btn-viewer-close:hover {
+            color: #0f172a;
+            background: #f1f5f9;
+        }
+
+        .attachment-viewer-body {
+            padding: 20px;
+            background: #f8fafc;
+            overflow: auto;
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 250px;
+        }
+
+        .attachment-viewer-body img {
+            max-width: 100%;
+            max-height: 72vh;
+            object-fit: contain;
+            border-radius: 8px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+        }
+
+        .attachment-viewer-body iframe {
+            width: 100%;
+            height: 72vh;
+            border: none;
+            border-radius: 8px;
+            background: #ffffff;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
+        }
+
+        .attachment-viewer-generic {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            padding: 40px 20px;
+            background: #ffffff;
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+            max-width: 400px;
+            width: 100%;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+        }
+
+        .attachment-viewer-generic .generic-icon {
+            font-size: 48px;
+            margin-bottom: 12px;
+        }
+
+        .attachment-viewer-generic h3 {
+            font-size: 16px;
+            color: #0f172a;
+            margin-bottom: 6px;
+            word-break: break-all;
+        }
+
+        .attachment-viewer-generic p {
+            font-size: 13px;
+            color: #64748b;
+            margin-bottom: 18px;
+        }
+
+        /* ===== SIDEBAR PROFILE BUTTON ===== */
+        .sidebar-bottom {
+            padding: 12px 14px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            margin-top: auto;
+        }
+
+        .sidebar-profile-btn {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 10px 12px;
+            cursor: pointer;
+            color: #fff;
+            text-decoration: none;
+            transition: all 0.2s;
+            text-align: left;
+        }
+
+        .sidebar-profile-btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(255, 255, 255, 0.2);
+            color: #fff;
+        }
+
+        .sidebar-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: #4f8ef7;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 15px;
+            color: #fff;
+            flex-shrink: 0;
+            overflow: hidden;
+        }
+
+        .sidebar-avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 50%;
+        }
+
+        .sidebar-user-info {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .sidebar-user-name {
+            font-size: 13px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: #fff;
+        }
+
+        .sidebar-user-sub {
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.55);
+        }
+
+        .sidebar-profile-arrow {
+            width: 14px;
+            height: 14px;
+            opacity: 0.5;
+            flex-shrink: 0;
+            color: #fff;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeSidebar()"></div>
+
+    <!-- ── Sidebar ── -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-top">
+            <div class="sidebar-header-row">
+                <a href="dashboard.html" class="back-projects-link">&larr; ALL PROJECTS</a>
+                <button class="btn-close-sidebar" onclick="closeSidebar()" title="Close Sidebar" type="button">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="16" height="16">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div class="sidebar-brand">Project Manager</div>
+            <ul class="nav-list">
+                <li class="nav-item">
+                    <a href="project-dashboard.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                        </svg>
+                        Dashboard
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="project-details.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        Project Details
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="tasks.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                        </svg>
+                        Tasks
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="milestones.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9" />
+                        </svg>
+                        Milestones
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="timeline.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                        Timeline
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="add-diary-entry.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                        </svg>
+                        Diary Log
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="team-members.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                        </svg>
+                        Team Members
+                    </a>
+                </li>
+
+                <li class="nav-item active">
+                    <a href="issues.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                        </svg>
+                        Issues
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="weekly-reports.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                        Weekly Reports
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="Project-report.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        Project Report
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="audit-log.html">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+                        </svg>
+                        Audit Log
+                    </a>
+                </li>
+            </ul>
+        </div>
+        <!-- Sidebar Bottom: User Profile -->
+        <div class="sidebar-bottom">
+            <a href="profile.html" class="sidebar-profile-btn" id="sidebar-profile-btn" title="View Profile"
+                style="text-decoration:none;">
+                <div class="sidebar-avatar" id="avatar-circle">U</div>
+                <div class="sidebar-user-info">
+                    <span class="sidebar-user-name" id="user-name-display">User</span>
+                    <span class="sidebar-user-sub">View Profile</span>
+                </div>
+                <svg class="sidebar-profile-arrow" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                </svg>
+            </a>
+        </div>
+
+    </aside>
+
+    <button class="sidebar-edge-toggle" id="sidebarEdgeToggle" onclick="toggleSidebar()" title="Toggle Sidebar"
+        type="button" aria-label="Toggle Sidebar">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="15" height="15">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7" />
+        </svg>
+    </button>
+
+    <!-- ── Main Content ── -->
+    <main class="main-content">
+        <div class="page-header">
+            <h1 class="page-title">Issues / Problems</h1>
+            <button class="btn-add-task" onclick="openModal()">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="16" height="16">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                </svg>
+                Report Issue
+            </button>
+        </div>
+
+        <!-- Filters -->
+        <div class="filters-toolbar"
+            style="display: flex; gap: 12px; margin-bottom: 24px; align-items: center; flex-wrap: wrap; background: #fff; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-card);">
+            <div style="flex: 1; min-width: 200px; position: relative;">
+                <svg style="position: absolute; left: 12px; top: 10px; width: 16px; height: 16px; color: var(--text-muted);"
+                    fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+                <input type="text" id="search-input" placeholder="Search issues..."
+                    style="width: 100%; padding: 10px 14px 10px 36px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: inherit; outline: none; color: var(--text-main);"
+                    oninput="filterTasks()">
+            </div>
+            <input type="date" id="startDate"
+                style="padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: inherit; outline: none; color: var(--text-main);"
+                onchange="filterTasks()">
+            <input type="date" id="endDate"
+                style="padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: inherit; outline: none; color: var(--text-main);"
+                onchange="filterTasks()">
+            <select id="statusFilter"
+                style="padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: inherit; outline: none; color: var(--text-main);"
+                onchange="filterTasks()">
+                <option value="">All Statuses</option>
+                <option value="Open">Open</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Resolved">Resolved</option>
+                <option value="Closed">Closed</option>
+            </select>
+            <button type="button" onclick="resetFilters()"
+                style="padding: 10px 14px; background-color: #f1f5f9; color: var(--text-main); border: none; border-radius: var(--radius-sm); font-weight: 600; cursor: pointer; font-family: inherit;">Reset</button>
+        </div>
+
+        <p id="issues-load-notice" role="status" style="display:none;margin:0 0 16px;color:#b45309;font-size:13px;"></p>
+
+        <!-- Task Table -->
+        <div class="table-card">
+            <table class="task-table">
+                <thead>
+                    <tr>
+                        <th>Issue</th>
+                        <th>Date</th>
+                        <th>Assigned To</th>
+                        <th style="color: var(--primary);">Priority</th>
+                        <th>Status</th>
+                        <th>Attachment</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody id="task-table-body">
+                    <!-- Rows injected by JS -->
+                </tbody>
+            </table>
+            <div class="empty-state" id="empty-state" style="display:none;">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                        d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                </svg>
+                <p>No issues found. Click <strong>+ Report Issue</strong> to create one.</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- ── Add / Edit Modal ── -->
+    <div class="modal-overlay" id="task-modal">
+        <div class="modal-card">
+            <div class="modal-top">
+                <h2 class="modal-title" id="modal-title">Report Issue</h2>
+                <button class="btn-close-modal" onclick="closeModal()">&times;</button>
+            </div>
+
+            <form id="task-form" onsubmit="saveTask(event)">
+                <input type="hidden" id="task-id">
+
+                <!-- Issue Title -->
+                <div class="form-group">
+                    <label for="task-name">Issue Title *</label>
+                    <input type="text" id="task-name" placeholder="Enter a short issue title" required>
+                </div>
+
+                <!-- Description -->
+                <div class="form-group">
+                    <label for="task-desc">Description</label>
+                    <textarea id="task-desc" rows="3" placeholder="Describe the issue in detail..."></textarea>
+                </div>
+
+                <!-- Date Reported & Resolved On -->
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="task-date">Date Reported</label>
+                        <input type="date" id="task-date">
+                    </div>
+                    <div class="form-group">
+                        <label for="task-resolved-date">Resolved On</label>
+                        <input type="date" id="task-resolved-date">
+                    </div>
+                </div>
+
+                <!-- Assigned To -->
+                <div class="form-group">
+                    <label for="task-assigned">Assigned To</label>
+                    <select id="task-assigned" class="form-select"
+                        style="width: 100%; padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; background: #fff;">
+                        <option value="">-- Unassigned --</option>
+                    </select>
+                </div>
+
+
+
+                <!-- Priority & Status -->
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="task-priority">Priority</label>
+                        <select id="task-priority">
+                            <option value="Low">Low</option>
+                            <option value="Medium" selected>Medium</option>
+                            <option value="High">High</option>
+                            <option value="Critical">Critical</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="task-status">Status</label>
+                        <select id="task-status">
+                            <option value="Open" selected>Open</option>
+                            <option value="In Progress">In Progress</option>
+                            <option value="Resolved">Resolved</option>
+                            <option value="Closed">Closed</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Solution -->
+                <div class="form-group">
+                    <label for="task-solution">Solution</label>
+                    <textarea id="task-solution" rows="2"
+                        placeholder="What was done to resolve this issue..."></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label>Attachments</label>
+                    <input type="file" id="file-upload" style="display: none;" onchange="handleFileSelected(event)">
+                    <div id="attachment-upload-prompt" style="display: block;">
+                        <button type="button" class="btn-upload"
+                            onclick="document.getElementById('file-upload').click()">
+                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                                style="margin-right: 6px;">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                            </svg>
+                            Upload File / Image
+                        </button>
+                        <span id="file-name-display" style="font-size: 12px; color: #64748b; margin-left: 8px;"></span>
+                    </div>
+
+                    <!-- Active Attachment Card -->
+                    <div id="form-attachment-card" class="form-attachment-card" style="display: none;">
+                        <div class="attachment-info-left">
+                            <div class="attachment-icon-badge" id="form-attachment-icon">📎</div>
+                            <div class="attachment-meta">
+                                <span class="attachment-name" id="form-attachment-name">file.png</span>
+                                <span class="attachment-size" id="form-attachment-size">0 KB</span>
+                            </div>
+                        </div>
+                        <div class="attachment-actions">
+                            <button type="button" class="btn-view-att" id="btn-view-form-att"
+                                onclick="viewCurrentFormAttachment()">
+                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                </svg>
+                                View Attachment
+                            </button>
+                            <button type="button" class="btn-download-att" id="btn-download-form-att"
+                                onclick="downloadCurrentFormAttachment()">
+                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                                </svg>
+                                Download
+                            </button>
+                            <button type="button" class="btn-remove-att" onclick="removeAttachment()">
+                                <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                </svg>
+                                Remove
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+
+                <button type="submit" class="btn-save-task" id="btn-submit-task">Report Issue</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // ── Supabase Client ─────────────────────────────────────────
+        if (!('db' in window)) window.db = null;
+
+        let tasks = [];
+
+        // =============================================================================
+        // Helper: Dynamic Assignee Dropdown from team_members
+        // =============================================================================
+        let projectTeamMembers = [];
+        async function populateAssigneeDropdown(selectElementId, selectedMemberIdOrName) {
+            const select = document.getElementById(selectElementId);
+            if (!select || !window.db) return;
+            const projectId = typeof getActiveProjectId === 'function'
+                ? getActiveProjectId()
+                : Number(JSON.parse(localStorage.getItem('active_project') || '{}').project_id || 0);
+            select.innerHTML = '<option value="">Loading members...</option>';
+            try {
+                // 1. Get current logged in user
+                const { data: { user } } = await db.auth.getUser();
+                const currentUserId = user ? user.id : null;
+                const currentUserName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Me';
+                // 2. Fetch project team members from team_members table
+                let membersList = [];
+                if (projectId > 0) {
+                    const { data, error } = await db
+                        .from('team_members')
+                        .select('team_member_id, name, role, email, user_id')
+                        .eq('project_id', projectId);
+                    if (!error && Array.isArray(data)) {
+                        membersList = data;
+                    }
+                }
+                projectTeamMembers = membersList;
+                // 3. Build options
+                select.innerHTML = '';
+                // Default: Unassigned
+                const optDefault = document.createElement('option');
+                optDefault.value = '';
+                optDefault.textContent = '-- Unassigned --';
+                optDefault.dataset.name = '';
+                select.appendChild(optDefault);
+                // Option: Logged-in user ("Me")
+                if (currentUserId) {
+                    const optMe = document.createElement('option');
+                    optMe.value = currentUserId;
+                    optMe.textContent = `Me (${currentUserName})`;
+                    optMe.dataset.name = currentUserName;
+                    if (String(selectedMemberIdOrName) === String(currentUserId) || selectedMemberIdOrName === currentUserName) {
+                        optMe.selected = true;
+                    }
+                    select.appendChild(optMe);
+                }
+                // Options: Each assigned team member
+                membersList.forEach(m => {
+                    const opt = document.createElement('option');
+                    opt.value = m.team_member_id || m.id;
+                    opt.dataset.name = m.name;
+                    opt.textContent = `${m.name}${m.role ? ' • ' + m.role : ''}`;
+                    const isMatch = (selectedMemberIdOrName && (
+                        String(selectedMemberIdOrName) === String(m.team_member_id) ||
+                        String(selectedMemberIdOrName) === String(m.user_id) ||
+                        selectedMemberIdOrName.toLowerCase().trim() === (m.name || '').toLowerCase().trim()
+                    ));
+                    if (isMatch) opt.selected = true;
+                    select.appendChild(opt);
+                });
+            } catch (err) {
+                console.warn('Failed to load assignees:', err);
+                select.innerHTML = '<option value="">-- Unassigned --</option>';
+            }
+        }
+
+
+        async function getIssueProjectContext() {
+            if (window.authReady) {
+                try { await window.authReady; } catch (e) { throw new Error('User not authenticated'); }
+            }
+            const dbClient = window.db || db;
+            if (!dbClient) throw new Error('Supabase is not configured. Issues cannot be synchronized.');
+            const { data, error } = await dbClient.auth.getUser();
+            if (error) throw error;
+            if (!data.user) throw new Error('Sign in before continuing.');
+            let project = JSON.parse(localStorage.getItem('active_project') || 'null');
+            let projectId = Number(project && (project.project_id || project.id));
+            if (!Number.isSafeInteger(projectId) || projectId < 1) {
+                const { data: projData, error: projErr } = await db.from('projects').select('*').order('project_id', { ascending: true }).limit(1).maybeSingle();
+                if (projErr) throw projErr;
+                if (projData) {
+                    const norm = {
+                        id: projData.project_id,
+                        project_id: projData.project_id,
+                        title: projData.project_name || 'Project',
+                        description: projData.description || '',
+                        status: projData.status || 'Planning',
+                        progress: Number(projData.progress) || 0
+                    };
+                    localStorage.setItem('active_project', JSON.stringify(norm));
+                    projectId = projData.project_id;
+                    const brandEl = document.getElementById('sidebar-project-title');
+                    if (brandEl && norm.title) brandEl.textContent = norm.title;
+                } else {
+                    throw new Error('No shared projects found. Please create a project first from the dashboard.');
+                }
+
+
+
+
+            }
+            return { ownerUserId: data.user.id, project_id: projectId };
+        }
+
+        function normalizeIssue(issue) {
+            return {
+                ...issue,
+                id: issue.issue_id ?? issue.id,
+                name: issue.issue_title || 'Untitled issue',
+                desc: issue.desc || issue.description || '',
+                assigned: issue.assigned_name || (issue.assigned_to ? `User #${issue.assigned_to}` : ''),
+                date: issue.reported_date || '',
+                resolved_date: issue.resolved_date || '',
+                priority: ({ LOW: 'Low', MEDIUM: 'Medium', HIGH: 'High', CRITICAL: 'Critical' })[String(issue.priority || 'MEDIUM').toUpperCase()] || 'Medium',
+                status: ({ OPEN: 'Open', IN_PROGRESS: 'In Progress', RESOLVED: 'Resolved', CLOSED: 'Closed' })[String(issue.status || 'OPEN').toUpperCase()] || 'Open',
+                solution: issue.solution || '',
+                attachment: issue.attachment || null
+            };
+        }
+        function setIssuesLoadNotice(message) {
+            const notice = document.getElementById('issues-load-notice');
+            if (!notice) return;
+            notice.textContent = message || '';
+            notice.style.display = message ? 'block' : 'none';
+        }
+
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, char => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[char]));
+        }
+
+        // ── Render ───────────────────────────────────────────────────
+        function priorityBadge(p) {
+            const map = { High: 'high', Critical: 'critical', Medium: 'medium', Low: 'low' };
+            return `<span class="badge-priority ${map[p] || 'low'}">${escapeHtml(p || 'Medium')}</span>`;
+        }
+
+        function statusBadge(s) {
+            const map = { Open: 'open', 'In Progress': 'open', Resolved: 'resolved', Closed: 'resolved' };
+            return `<span class="badge-status ${map[s] || 'open'}">${escapeHtml(s || 'Open')}</span>`;
+        }
+
+        function issueStatusToDatabase(status) {
+            return ({ Open: 'OPEN', 'In Progress': 'IN_PROGRESS', Resolved: 'RESOLVED', Closed: 'CLOSED' })[status] || 'OPEN';
+        }
+
+        function formatDate(iso) {
+            if (!iso) return '\u2014';
+            const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso}T00:00:00` : iso);
+            if (Number.isNaN(d.getTime())) return String(iso);
+            return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+        }
+
+        function renderTasks(list) {
+            const tbody = document.getElementById('task-table-body');
+            const empty = document.getElementById('empty-state');
+
+            if (!list || list.length === 0) {
+                tbody.innerHTML = '';
+                empty.style.display = 'block';
+                return;
+            }
+            empty.style.display = 'none';
+
+            tbody.innerHTML = list.map(t => `
+                <tr>
+                    <td><span class="task-name">${escapeHtml(t.name)}</span></td>
+                    <td><div>${escapeHtml(formatDate(t.date))}</div>
+                     ${t.resolved_date ? `<div style="font-size:11px;color:#15803d;">Resolved: ${escapeHtml(formatDate(t.resolved_date))}</div>` : ''}
+                    </td>
+
+                    <td>${escapeHtml(t.assigned || '\u2014')}</td>
+                    <td>${priorityBadge(t.priority)}</td>
+                    <td>${statusBadge(t.status)}</td>
+                    <td>${renderAttachmentCell(t.id, t.attachment)}</td>
+                    <td>
+                        <div class="action-cell">
+                            <button class="btn-icon edit" data-issue-id="${escapeHtml(t.id)}" title="Edit">
+                                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                            </button>
+                            <button class="btn-icon delete" data-issue-id="${escapeHtml(t.id)}" title="Delete">
+                                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+            tbody.querySelectorAll('.btn-icon.edit').forEach(button => {
+                button.addEventListener('click', () => editTask(button.dataset.issueId));
+            });
+            tbody.querySelectorAll('.btn-icon.delete').forEach(button => {
+                button.addEventListener('click', () => deleteTask(button.dataset.issueId));
+            });
+        }
+
+        // ── Filter / Search ──────────────────────────────────────────
+        function resetFilters() {
+            document.getElementById('search-input').value = '';
+            document.getElementById('startDate').value = '';
+            document.getElementById('endDate').value = '';
+            document.getElementById('statusFilter').value = '';
+            filterTasks();
+        }
+
+        function filterTasks() {
+            const q = document.getElementById('search-input').value.toLowerCase();
+            const start = document.getElementById('startDate').value;
+            const end = document.getElementById('endDate').value;
+            const status = document.getElementById('statusFilter').value;
+
+            let filtered = tasks;
+
+            if (q) {
+                filtered = filtered.filter(t =>
+                    (t.name || '').toLowerCase().includes(q) ||
+                    (t.desc || '').toLowerCase().includes(q) ||
+                    (t.assigned || '').toLowerCase().includes(q)
+                );
+            }
+            if (status) {
+                filtered = filtered.filter(t => String(t.status || '').toLowerCase() === status.toLowerCase());
+            }
+            if (start) {
+                filtered = filtered.filter(t => t.date >= start);
+            }
+            if (end) {
+                filtered = filtered.filter(t => t.date <= end);
+            }
+
+            renderTasks(filtered);
+        }
+
+        // ── Attachment Helpers & Viewer ──────────────────────────────
+        let _currentBlobUrl = null;
+
+        function formatFileSize(bytes) {
+            if (!bytes || isNaN(bytes)) return '';
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+        }
+
+        function getFileIcon(type, name) {
+            const t = (type || '').toLowerCase();
+            const n = (name || '').toLowerCase();
+            if (t.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg|bmp)$/i.test(n)) return '🖼️';
+            if (t.includes('pdf') || n.endsWith('.pdf')) return '📄';
+            if (t.includes('word') || t.includes('document') || /\.(docx?|odt|rtf|txt)$/i.test(n)) return '📝';
+            if (t.includes('sheet') || t.includes('excel') || /\.(xlsx?|csv)$/i.test(n)) return '📊';
+            if (t.includes('zip') || t.includes('tar') || t.includes('compressed') || /\.(zip|rar|7z|tar|gz)$/i.test(n)) return '📦';
+            return '📎';
+        }
+
+        function renderAttachmentCell(id, att) {
+            if (!att || !att.data) {
+                return '<span style="color: #94a3b8; font-size: 13px;">—</span>';
+            }
+            const displayName = att.name || 'Attachment';
+            const truncated = displayName.length > 18 ? displayName.slice(0, 15) + '…' : displayName;
+            return `
+                <button type="button" class="attachment-pill" onclick="viewIssueAttachmentById('${escapeHtml(id)}')" title="View: ${escapeHtml(displayName)}">
+                    <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
+                    <span>${escapeHtml(truncated)}</span>
+                </button>
+            `;
+        }
+
+        function viewIssueAttachmentById(id) {
+            const issue = tasks.find(t => String(t.id) === String(id));
+            if (issue && issue.attachment) {
+                openAttachmentViewer(issue.attachment);
+            } else {
+                alert('Attachment not found for this issue.');
+            }
+        }
+
+        function renderFormAttachmentCard(att) {
+            const card = document.getElementById('form-attachment-card');
+            const uploadPrompt = document.getElementById('attachment-upload-prompt');
+            const nameEl = document.getElementById('form-attachment-name');
+            const sizeEl = document.getElementById('form-attachment-size');
+            const iconEl = document.getElementById('form-attachment-icon');
+
+            if (!att) {
+                if (card) card.style.display = 'none';
+                if (uploadPrompt) uploadPrompt.style.display = 'block';
+                return;
+            }
+
+            if (uploadPrompt) uploadPrompt.style.display = 'none';
+            if (card) card.style.display = 'flex';
+
+            if (nameEl) {
+                nameEl.textContent = att.name || 'Attachment';
+                nameEl.title = att.name || 'Attachment';
+            }
+            if (sizeEl) {
+                sizeEl.textContent = att.size ? formatFileSize(att.size) : (att.type || 'File');
+            }
+            if (iconEl) {
+                const isImg = (att.type && att.type.startsWith('image/')) || (att.data && att.data.startsWith('data:image/'));
+                if (isImg && att.data) {
+                    const img = document.createElement('img');
+                    img.src = att.data;
+                    img.alt = 'thumb';
+                    img.style.cssText = 'width:100%; height:100%; object-fit:cover; border-radius:6px;';
+                    iconEl.textContent = '';
+                    iconEl.appendChild(img);
+                } else {
+                    iconEl.textContent = getFileIcon(att.type, att.name);
+                }
+            }
+        }
+
+        function viewCurrentFormAttachment() {
+            if (window._pendingIssueAttachment) {
+                openAttachmentViewer(window._pendingIssueAttachment);
+            }
+        }
+
+        function downloadCurrentFormAttachment() {
+            if (window._pendingIssueAttachment) {
+                downloadAttachment(window._pendingIssueAttachment);
+            }
+        }
+
+        function removeAttachment() {
+            window._pendingIssueAttachment = null;
+            const fileInput = document.getElementById('file-upload');
+            if (fileInput) fileInput.value = '';
+            const display = document.getElementById('file-name-display');
+            if (display) display.textContent = '';
+            renderFormAttachmentCard(null);
+        }
+
+        function openAttachmentViewer(att) {
+            if (!att || !att.data) {
+                alert('Attachment data is not available.');
+                return;
+            }
+            window._activeViewingAttachment = att;
+
+            const modal = document.getElementById('attachment-viewer-modal');
+            const filenameEl = document.getElementById('viewer-filename');
+            const filesizeEl = document.getElementById('viewer-filesize');
+            const fileIconEl = document.getElementById('viewer-file-icon');
+            const downloadBtn = document.getElementById('viewer-download-btn');
+            const bodyEl = document.getElementById('viewer-body');
+
+            const name = att.name || 'attachment';
+            const type = att.type || '';
+            const size = att.size || 0;
+
+            if (filenameEl) {
+                filenameEl.textContent = name;
+                filenameEl.title = name;
+            }
+            if (filesizeEl) {
+                filesizeEl.textContent = size ? `${formatFileSize(size)} • ${type || 'File'}` : (type || 'File');
+            }
+            if (fileIconEl) {
+                fileIconEl.textContent = getFileIcon(type, name);
+            }
+
+            if (_currentBlobUrl) {
+                URL.revokeObjectURL(_currentBlobUrl);
+                _currentBlobUrl = null;
+            }
+
+            let viewUrl = att.data;
+            if (att.data.startsWith('data:')) {
+                try {
+                    const parts = att.data.split(',');
+                    const mime = parts[0].split(':')[1].split(';')[0];
+                    const byteCharacters = atob(parts[1]);
+                    const byteNumbers = new Array(byteCharacters.length);
+                    for (let i = 0; i < byteCharacters.length; i++) {
+                        byteNumbers[i] = byteCharacters.charCodeAt(i);
+                    }
+                    const byteArray = new Uint8Array(byteNumbers);
+                    const blob = new Blob([byteArray], { type: mime || type || 'application/octet-stream' });
+                    _currentBlobUrl = URL.createObjectURL(blob);
+                    viewUrl = _currentBlobUrl;
+                } catch (e) {
+                    console.warn('Could not create Blob URL, fallback to raw data', e);
+                }
+            }
+
+            if (downloadBtn) {
+                downloadBtn.href = viewUrl;
+                downloadBtn.download = name;
+            }
+
+            if (bodyEl) {
+                bodyEl.innerHTML = '';
+                const isImage = (type && type.startsWith('image/')) || (att.data && att.data.startsWith('data:image/')) || /\.(png|jpe?g|gif|webp|svg|bmp)$/i.test(name);
+                const isPdf = type === 'application/pdf' || (att.data && att.data.startsWith('data:application/pdf')) || /\.pdf$/i.test(name);
+
+                if (isImage) {
+                    const img = document.createElement('img');
+                    img.src = viewUrl;
+                    img.alt = name;
+                    img.loading = 'lazy';
+                    bodyEl.appendChild(img);
+                } else if (isPdf) {
+                    const iframe = document.createElement('iframe');
+                    iframe.src = viewUrl;
+                    iframe.title = name;
+                    bodyEl.appendChild(iframe);
+                } else {
+                    const generic = document.createElement('div');
+                    generic.className = 'attachment-viewer-generic';
+                    generic.innerHTML = `
+                        <div class="generic-icon">${getFileIcon(type, name)}</div>
+                        <h3>${escapeHtml(name)}</h3>
+                        <p>${formatFileSize(size)} • ${escapeHtml(type || 'Document')}</p>
+                        <a href="${viewUrl}" download="${escapeHtml(name)}" class="btn-viewer-action" style="background:#0b5d73; color:white; border:none; padding:10px 18px; font-size:14px; text-decoration:none;">
+                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="margin-right:6px;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                            Download File
+                        </a>
+                    `;
+                    bodyEl.appendChild(generic);
+                }
+            }
+
+            if (modal) modal.classList.add('open');
+        }
+
+        function closeAttachmentViewer() {
+            const modal = document.getElementById('attachment-viewer-modal');
+            if (modal) modal.classList.remove('open');
+            if (_currentBlobUrl) {
+                URL.revokeObjectURL(_currentBlobUrl);
+                _currentBlobUrl = null;
+            }
+            window._activeViewingAttachment = null;
+        }
+
+        function closeAttachmentViewerOnBackdrop(e) {
+            if (e.target.id === 'attachment-viewer-modal') {
+                closeAttachmentViewer();
+            }
+        }
+
+        function openAttachmentInNewTab() {
+            if (_currentBlobUrl) {
+                window.open(_currentBlobUrl, '_blank');
+            } else if (window._activeViewingAttachment && window._activeViewingAttachment.data) {
+                const w = window.open('');
+                if (w) {
+                    w.document.write(`<title>${escapeHtml(window._activeViewingAttachment.name || 'Attachment')}</title><body style="margin:0;background:#111;display:flex;align-items:center;justify-content:center;height:100vh;"><img src="${window._activeViewingAttachment.data}" style="max-width:100%;max-height:100%;object-fit:contain;"></body>`);
+                }
+            }
+        }
+
+        function downloadAttachment(att) {
+            if (!att || !att.data) return;
+            const a = document.createElement('a');
+            a.download = att.name || 'attachment';
+            if (att.data.startsWith('data:')) {
+                try {
+                    const parts = att.data.split(',');
+                    const mime = parts[0].split(':')[1].split(';')[0];
+                    const byteCharacters = atob(parts[1]);
+                    const byteNumbers = new Array(byteCharacters.length);
+                    for (let i = 0; i < byteCharacters.length; i++) {
+                        byteNumbers[i] = byteCharacters.charCodeAt(i);
+                    }
+                    const blob = new Blob([new Uint8Array(byteNumbers)], { type: mime || 'application/octet-stream' });
+                    const blobUrl = URL.createObjectURL(blob);
+                    a.href = blobUrl;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+                    return;
+                } catch (e) {
+                    console.warn('Blob download fallback', e);
+                }
+            }
+            a.href = att.data;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                const modal = document.getElementById('attachment-viewer-modal');
+                if (modal && modal.classList.contains('open')) {
+                    closeAttachmentViewer();
+                }
+            }
+        });
+
+        // ── Modal Helpers ────────────────────────────────────────────
+        function openModal(task) {
+            const modal = document.getElementById('task-modal');
+            const form = document.getElementById('task-form');
+            form.reset();
+            const fileInput = document.getElementById('file-upload');
+            if (fileInput) fileInput.value = '';
+            const display = document.getElementById('file-name-display');
+            if (display) display.textContent = '';
+
+            // Dynamic Assignee Dropdown from team_members
+            populateAssigneeDropdown('task-assigned', task ? (task.assigned_to || task.assigned) : null);
+
+            if (task) {
+                document.getElementById('modal-title').textContent = 'Edit Issue';
+                document.getElementById('btn-submit-task').textContent = 'Update Issue';
+                document.getElementById('task-id').value = task.id;
+                document.getElementById('task-name').value = task.name;
+                document.getElementById('task-desc').value = task.desc || '';
+                document.getElementById('task-date').value = task.date || '';
+                document.getElementById('task-resolved-date').value = task.resolved_date || '';
+                document.getElementById('task-priority').value = task.priority || 'Medium';
+                document.getElementById('task-status').value = task.status || 'Open';
+                document.getElementById('task-solution').value = task.solution || '';
+                window._pendingIssueAttachment = task.attachment || null;
+                renderFormAttachmentCard(window._pendingIssueAttachment);
+            } else {
+                document.getElementById('modal-title').textContent = 'Report Issue';
+                document.getElementById('btn-submit-task').textContent = 'Report Issue';
+                document.getElementById('task-id').value = '';
+                document.getElementById('task-date').value = new Date().toISOString().split('T')[0];
+                document.getElementById('task-resolved-date').value = '';
+                window._pendingIssueAttachment = null;
+                renderFormAttachmentCard(null);
+            }
+            modal.classList.add('open');
+        }
+
+        function closeModal() {
+            document.getElementById('task-modal').classList.remove('open');
+        }
+
+        document.getElementById('task-modal').addEventListener('click', function (e) {
+            if (e.target === this) closeModal();
+        });
+
+        document.getElementById('task-status').addEventListener('change', function () {
+            const resolvedInput = document.getElementById('task-resolved-date');
+            if (this.value === 'Resolved' && !resolvedInput.value) {
+                resolvedInput.value = new Date().toISOString().split('T')[0];
+            }
+        });
+
+        // ── CRUD ─────────────────────────────────────────────────────
+        async function saveTask(e) {
+            e.preventDefault();
+            const id = document.getElementById('task-id').value;
+            const name = document.getElementById('task-name').value.trim();
+            const desc = document.getElementById('task-desc').value.trim();
+            const date = document.getElementById('task-date').value || null;
+            const resolvedDate = document.getElementById('task-resolved-date').value || null;
+            const priority = document.getElementById('task-priority').value;
+            const status = document.getElementById('task-status').value;
+            const solution = document.getElementById('task-solution').value.trim();
+
+            if (!name) return;
+
+            const assignSelect = document.getElementById('task-assigned');
+            const selectedOption = assignSelect ? assignSelect.options[assignSelect.selectedIndex] : null;
+            const assignedId = selectedOption && selectedOption.value ? selectedOption.value : null;
+            const assignedName = selectedOption && selectedOption.value ? (selectedOption.dataset.name || selectedOption.text.split(' • ')[0]) : null;
+
+            const attachment = window._pendingIssueAttachment || null;
+            const existingIssue = id ? tasks.find(task => String(task.id) === String(id)) : null;
+            const issueData = {
+                issue_title: name,
+                description: desc,
+                reported_by: existingIssue ? existingIssue.reported_by : null,
+                assigned_to: assignedId,
+                assigned_name: assignedName,
+                reported_date: date || new Date().toISOString().slice(0, 10),
+                resolved_date: resolvedDate,
+                priority: priority.toUpperCase(),
+                status: issueStatusToDatabase(status),
+                solution,
+                attachment
+            };
+
+            const btn = document.getElementById('btn-submit-task');
+            btn.disabled = true;
+
+            try {
+                const context = await getIssueProjectContext();
+                let issuePayload = { ...issueData, project_id: context.project_id };
+                let saveResult;
+                if (id) {
+                    saveResult = await db.from('issues').update(issuePayload)
+                        .eq('issue_id', id).eq('project_id', context.project_id)
+                        .select().single();
+                } else {
+                    saveResult = await db.from('issues').insert([issuePayload]).select().single();
+                }
+
+                // If resolved_date column has not been added to Supabase yet, retry without it
+                if (saveResult.error && (saveResult.error.message?.includes('resolved_date') || saveResult.error.code === 'PGRST204')) {
+                    const fallbackPayload = { ...issuePayload };
+                    delete fallbackPayload.resolved_date;
+                    if (id) {
+                        saveResult = await db.from('issues').update(fallbackPayload)
+                            .eq('issue_id', id).eq('project_id', context.project_id)
+                            .select().single();
+                    } else {
+                        saveResult = await db.from('issues').insert([fallbackPayload]).select().single();
+                    }
+                    if (!saveResult.error) {
+                        alert("Issue saved! (Note: The 'resolved_date' column is not yet created in your Supabase 'issues' table. Run this in your Supabase SQL Editor to save resolved dates: ALTER TABLE public.issues ADD COLUMN IF NOT EXISTS resolved_date date;)");
+                    }
+                }
+
+                if (saveResult.error) throw saveResult.error;
+                const savedIssue = normalizeIssue(saveResult.data);
+                if (id) {
+                    tasks = tasks.map(t => t.id == id ? savedIssue : t);
+                } else {
+                    tasks.unshift(savedIssue);
+                }
+                renderTasks(tasks);
+
+                window._pendingIssueAttachment = null;
+                document.getElementById('file-upload').value = '';
+                document.getElementById('file-name-display').textContent = '';
+                renderFormAttachmentCard(null);
+                closeModal();
+            } catch (err) {
+                console.error('Save issue error:', err);
+                alert('Issue was not saved to Supabase: ' + (err.message || err));
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        function editTask(id) {
+            const task = tasks.find(t => t.id == id);
+            if (task) openModal(task);
+        }
+
+        async function deleteTask(id) {
+            if (!confirm('Delete this issue? This cannot be undone.')) return;
+            try {
+                const context = await getIssueProjectContext();
+                const { data, error } = await db.from('issues').delete()
+                    .eq('issue_id', id).eq('project_id', context.project_id)
+                    .select('issue_id').maybeSingle();
+                if (error) throw error;
+                if (!data) throw new Error('No matching issue was deleted.');
+            } catch (err) {
+                console.error('Delete issue error:', err);
+                alert('Issue was not deleted from Supabase: ' + (err.message || err));
+                return;
+            }
+            tasks = tasks.filter(t => t.id != id);
+            renderTasks(tasks);
+        }
+
+        // ── File Attachment ──────────────────────────────────────────
+        function handleFileSelected(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            if (file.size > 10 * 1024 * 1024) {
+                alert('File size exceeds 10MB limit. Please choose a smaller file.');
+                e.target.value = '';
+                return;
+            }
+            const display = document.getElementById('file-name-display');
+            if (display) display.textContent = '⏳ Reading file...';
+            const reader = new FileReader();
+            reader.onload = function (ev) {
+                window._pendingIssueAttachment = {
+                    name: file.name,
+                    type: file.type || 'application/octet-stream',
+                    size: file.size,
+                    data: ev.target.result
+                };
+                if (display) display.textContent = '';
+                renderFormAttachmentCard(window._pendingIssueAttachment);
+            };
+            reader.onerror = function () {
+                if (display) display.textContent = '❌ Failed to read file';
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // ── Auth / Logout ────────────────────────────────────────────
+        function handleLogout() {
+            if (confirm('Are you sure you want to sign out?')) {
+                localStorage.removeItem('active_project');
+                window.location.href = 'index.html';
+            }
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const edgeBtn = document.getElementById('sidebarEdgeToggle');
+            const backdrop = document.getElementById('sidebarBackdrop');
+            const isClosed = sidebar.classList.toggle('closed');
+            if (edgeBtn) {
+                edgeBtn.classList.toggle('closed', isClosed);
+                edgeBtn.setAttribute('title', isClosed ? 'Open Sidebar' : 'Collapse Sidebar');
+            }
+            if (backdrop) {
+                backdrop.classList.toggle('active', !isClosed && window.innerWidth <= 768);
+            }
+            localStorage.setItem('sidebar_closed', isClosed);
+        }
+
+        function closeSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const edgeBtn = document.getElementById('sidebarEdgeToggle');
+            const backdrop = document.getElementById('sidebarBackdrop');
+            if (sidebar) sidebar.classList.add('closed');
+            if (edgeBtn) {
+                edgeBtn.classList.add('closed');
+                edgeBtn.setAttribute('title', 'Open Sidebar');
+            }
+            if (backdrop) backdrop.classList.remove('active');
+            localStorage.setItem('sidebar_closed', 'true');
+        }
+
+        function openSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const edgeBtn = document.getElementById('sidebarEdgeToggle');
+            const backdrop = document.getElementById('sidebarBackdrop');
+            if (sidebar) sidebar.classList.remove('closed');
+            if (edgeBtn) {
+                edgeBtn.classList.remove('closed');
+                edgeBtn.setAttribute('title', 'Collapse Sidebar');
+            }
+            if (backdrop && window.innerWidth <= 768) backdrop.classList.add('active');
+            localStorage.setItem('sidebar_closed', 'false');
+        }
+
+        // ── Init ─────────────────────────────────────────────────────
+        document.addEventListener('DOMContentLoaded', async function () {
+            if (window.authReady) {
+                try {
+                    await window.authReady;
+                } catch (e) {
+                    return;
+                }
+            }
+            const isClosed = localStorage.getItem('sidebar_closed') === 'true';
+            if (isClosed && window.innerWidth > 768) {
+                closeSidebar();
+            }
+
+            tasks = [];
+            try {
+                const context = await getIssueProjectContext();
+                const { data, error } = await db.from('issues').select('*')
+                    .eq('project_id', context.project_id)
+                    .order('issue_id', { ascending: false });
+                if (error) throw error;
+                tasks = (data || []).map(normalizeIssue);
+                setIssuesLoadNotice('');
+            } catch (err) {
+                console.error('Load issues error:', err);
+                setIssuesLoadNotice('Could not load issues from Supabase: ' + (err.message || err));
+            }
+            renderTasks(tasks);
+
+            const cachedName = sessionStorage.getItem('cached_user_name') ||
+                localStorage.getItem('cached_user_name') ||
+                (sessionStorage.getItem('cached_user_email') || localStorage.getItem('cached_user_email') || '').split('@')[0] ||
+                'User';
+            const userNameDisplay = document.getElementById('user-name-display');
+            const avatarCircle = document.getElementById('avatar-circle');
+            if (userNameDisplay) userNameDisplay.textContent = cachedName;
+            // Only set text initials if there is no image inside avatarCircle
+            if (avatarCircle && !avatarCircle.querySelector('img')) {
+                const initials = cachedName.split(' ').map(p => p.charAt(0)).join('').slice(0, 2).toUpperCase() || cachedName.charAt(0).toUpperCase();
+                avatarCircle.textContent = initials;
+            }
+
+            if (db) {
+                try {
+                    const { data: { session } } = await db.auth.getSession();
+                    if (session && session.user) {
+                        const name = window.getUserDisplayName
+                            ? window.getUserDisplayName(session.user)
+                            : session.user.user_metadata?.full_name || session.user.user_metadata?.name || session.user.email?.split('@')[0] || cachedName;
+                        if (userNameDisplay) userNameDisplay.textContent = name;
+                        // Only set text initials if there is no image inside avatarCircle
+                        if (avatarCircle && !avatarCircle.querySelector('img')) {
+                            const initials = name.split(' ').map(p => p.charAt(0)).join('').slice(0, 2).toUpperCase() || name.charAt(0).toUpperCase();
+                            avatarCircle.textContent = initials;
+                        }
+                    }
+                } catch (err) { console.warn('Auth skip', err); }
+            }
+
+            if (window.revealPage) {
+                window.revealPage();
+            }
+        });
+    </script>
+    <!-- ── Attachment Viewer Modal ── -->
+    <div class="attachment-viewer-overlay" id="attachment-viewer-modal"
+        onclick="closeAttachmentViewerOnBackdrop(event)">
+        <div class="attachment-viewer-card" role="dialog" aria-modal="true">
+            <div class="attachment-viewer-header">
+                <div class="attachment-viewer-title-box">
+                    <span class="attachment-viewer-icon" id="viewer-file-icon">📎</span>
+                    <div>
+                        <div class="attachment-viewer-filename" id="viewer-filename">filename.png</div>
+                        <div class="attachment-viewer-filesize" id="viewer-filesize">0 KB</div>
+                    </div>
+                </div>
+                <div class="attachment-viewer-header-actions">
+                    <a id="viewer-download-btn" class="btn-viewer-action" download="attachment" href="#"
+                        title="Download Attachment">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                        </svg>
+                        <span>Download</span>
+                    </a>
+                    <button type="button" id="viewer-newtab-btn" class="btn-viewer-action"
+                        onclick="openAttachmentInNewTab()" title="Open in New Window">
+                        <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                        </svg>
+                        <span>Open Full</span>
+                    </button>
+                    <button type="button" class="btn-viewer-close" onclick="closeAttachmentViewer()"
+                        title="Close Viewer">&times;</button>
+                </div>
+            </div>
+            <div class="attachment-viewer-body" id="viewer-body">
+                <!-- Preview injected here -->
+            </div>
+        </div>
+    </div>
+
+    <script src="notifications.js"></script>
+    <script src="utils/audit-log.js"></script>
+</body>
+
+</html>
