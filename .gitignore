@@ -1,7 +1,11 @@
 .vercel
 .env*
+.local-auth-secret
 node_modules/
 server.key
 server.cert
 server.log
+projecthub.db*
+projecthub.sqbpro
+supabase-export.json
 scratch/

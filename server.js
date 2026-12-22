@@ -3,6 +3,11 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const {
+  handleSqliteRequest,
+  getAuthenticatedUser,
+  getVerifiedSupabaseUser
+} = require('./sqlite-api');
 
 const ROOT = __dirname;
 const PORT = Number(process.env.PORT) || 3000;
@@ -10,7 +15,10 @@ const HOST = process.env.HOST || '0.0.0.0';
 
 const BLOCKED = new Set([
   'node_modules', '.vercel', '.git', 'supabase', 'project managment app', 'app',
-  'server.key', 'server.cert',
+  'api', 'utils', 'server.js', 'server-hidden.vbs', 'install-autostart.ps1',
+  'server.key', 'server.cert', '.local-auth-secret',
+  'projecthub.db', 'projecthub.db-wal', 'projecthub.db-shm',
+  'supabase-export.json', 'export-to-sqlite.mjs', 'sqlite-db.js', 'sqlite-api.js',
   'package.json', 'package-lock.json', 'vercel.json',
   'install-autostart.bat', 'fix-firewall.bat', 'setup-lan-dns.bat',
   'start-server.bat', 'stop-server.bat'
@@ -64,7 +72,8 @@ const ENV = loadEnv();
 const rateMap = new Map();
 const RATE_WINDOW_MS = 60 * 1000;  // 1 minute
 const RATE_MAX_HITS = 30;          // max 30 sensitive API requests per minute per IP
-const STATIC_MAX_HITS = 1000;      // generous allowance for static assets & public-config
+const API_MAX_HITS = 1200;
+const STATIC_MAX_HITS = 10000;
 
 function rateLimitCheck(key, maxHits) {
   const limit = maxHits || RATE_MAX_HITS;
@@ -86,41 +95,19 @@ setInterval(() => {
   }
 }, 5 * 60 * 1000).unref();
 
-// ─── Verify Supabase JWT via /auth/v1/user ───────────────────────────────────
+function isSqliteEnabled() {
+  if (ENV.USE_SQLITE === '0' || process.env.USE_SQLITE === '0') return false;
+  if (ENV.USE_SQLITE === '1' || process.env.USE_SQLITE === '1') return true;
+  return fs.existsSync(path.join(ROOT, 'projecthub.db'));
+}
+
+// ─── Verify Supabase JWT via /auth/v1/user (or local SQLite JWT) ────────────
 async function verifyAuth(req) {
   const authHeader = req.headers['authorization'] || '';
-  const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-  if (!token || !ENV.NEXT_PUBLIC_SUPABASE_URL || !ENV.NEXT_PUBLIC_SUPABASE_ANON_KEY) return null;
-
-  return new Promise((resolve) => {
-    let hostname;
-    try {
-      hostname = new URL(ENV.NEXT_PUBLIC_SUPABASE_URL).hostname;
-    } catch {
-      return resolve(null);
-    }
-    const r = https.request({
-      hostname,
-      path: '/auth/v1/user',
-      method: 'GET',
-      headers: {
-        'Authorization': 'Bearer ' + token,
-        'apikey': ENV.NEXT_PUBLIC_SUPABASE_ANON_KEY
-      }
-    }, (res) => {
-      let data = '';
-      res.on('data', c => { data += c; });
-      res.on('end', () => {
-        if (res.statusCode === 200) {
-          try { resolve(JSON.parse(data)); } catch { resolve(null); }
-        } else {
-          resolve(null);
-        }
-      });
-    });
-    r.on('error', () => resolve(null));
-    r.end();
-  });
+  const bearer = authHeader.replace(/^Bearer\s+/i, '').trim();
+  if (bearer && bearer !== 'cookie-session') return getVerifiedSupabaseUser(req);
+  if (isSqliteEnabled()) return getAuthenticatedUser(req);
+  return null;
 }
 
 function securityHeaders() {
@@ -159,21 +146,26 @@ function applyHeaders(res, extra) {
 }
 
 function servePublicConfig(res) {
-  const supabaseUrl = ENV.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = ENV.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const useSqlite = isSqliteEnabled();
+  const supabaseUrl = ENV.NEXT_PUBLIC_SUPABASE_URL || '';
+  const anonKey = ENV.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
 
   applyHeaders(res, {
     'Content-Type': 'application/javascript; charset=utf-8',
     'Cache-Control': 'no-store'
   });
 
-  if (!supabaseUrl || !anonKey) {
+  if (!useSqlite && (!supabaseUrl || !anonKey)) {
     res.statusCode = 503;
     res.end('console.error("Supabase public configuration is missing.");');
     return;
   }
 
-  const payload = JSON.stringify({ supabaseUrl, supabaseAnonKey: anonKey });
+  const configObj = { useSqlite, authProvider: 'supabase' };
+  if (supabaseUrl) configObj.supabaseUrl = supabaseUrl;
+  if (anonKey) configObj.supabaseAnonKey = anonKey;
+
+  const payload = JSON.stringify(configObj);
   res.statusCode = 200;
   res.end(
     `window.__PROJECT_HUB_CONFIG__ = Object.assign({}, window.__PROJECT_HUB_CONFIG__ || {}, ${payload});`
@@ -231,8 +223,15 @@ async function handler(req, res) {
   const { pathname } = new URL(req.url, 'http://localhost');
   const clientIp = req.socket.remoteAddress || 'unknown';
   const isSensitiveApi = pathname === '/api/send-invite' || pathname === '/api/forgot-password';
+  const isApiRequest = pathname.startsWith('/api/');
+  const rateLimitKey = isSensitiveApi
+    ? `sensitive:${pathname}:${clientIp}`
+    : isApiRequest
+      ? `api:${clientIp}`
+      : `static:${clientIp}`;
+  const maxHits = isSensitiveApi ? RATE_MAX_HITS : isApiRequest ? API_MAX_HITS : STATIC_MAX_HITS;
 
-  if (!rateLimitCheck((isSensitiveApi ? 'api:' : 'static:') + clientIp, isSensitiveApi ? RATE_MAX_HITS : STATIC_MAX_HITS)) {
+  if (!rateLimitCheck(rateLimitKey, maxHits)) {
     applyHeaders(res, {
       'Content-Type': isSensitiveApi ? 'application/json; charset=utf-8' : 'text/plain; charset=utf-8',
       'Retry-After': '60',
@@ -245,6 +244,24 @@ async function handler(req, res) {
 
   if (pathname === '/api/public-config') {
     servePublicConfig(res);
+    return;
+  }
+
+  if (pathname.startsWith('/api/sqlite/')) {
+    applyHeaders(res, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store'
+    });
+    try {
+      const handled = await handleSqliteRequest(pathname, req, res);
+      if (handled) return;
+      res.statusCode = 404;
+      res.end(JSON.stringify({ error: 'Not Found' }));
+    } catch (err) {
+      console.error('[/api/sqlite]', err);
+      res.statusCode = 500;
+      res.end(JSON.stringify({ error: 'Server error' }));
+    }
     return;
   }
 
@@ -276,6 +293,9 @@ async function handler(req, res) {
       res.end(JSON.stringify({ success: false, error: 'Unauthorized' }));
       return;
     }
+    if (isSqliteEnabled()) {
+      req._sqliteUser = user;
+    }
     try {
       delete require.cache[require.resolve('./api/send-invite')];
       const inviteHandler = require('./api/send-invite');
@@ -284,6 +304,24 @@ async function handler(req, res) {
       console.error('[/api/send-invite]', err);
       res.statusCode = 500;
       res.end(JSON.stringify({ error: 'Server error' }));
+    }
+    return;
+  }
+
+  if (pathname.startsWith('/api/')) {
+    applyHeaders(res, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store'
+    });
+    try {
+      const handled = await handleSqliteRequest(pathname, req, res);
+      if (handled) return;
+      res.statusCode = 404;
+      res.end(JSON.stringify({ data: null, error: { message: 'Not Found' } }));
+    } catch (err) {
+      console.error('[api]', err);
+      res.statusCode = 500;
+      res.end(JSON.stringify({ data: null, error: { message: 'Server error' } }));
     }
     return;
   }
@@ -340,7 +378,7 @@ server.listen(PORT, HOST, () => {
   console.log('  Project Hub is running (HTTP)');
   console.log('');
   console.log('  Local:   http://localhost:' + PORT);
-  console.log('  Network: http://172.16.9.102:' + PORT);
+  console.log('  Network: http://172.16.9.103:' + PORT);
   console.log('');
   console.log('  Press Ctrl+C to stop.');
   console.log('============================================================');

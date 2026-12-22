@@ -1189,7 +1189,7 @@
     <aside class="sidebar" id="sidebar">
         <div class="sidebar-top">
             <a href="dashboard.html" class="back-projects-link">&larr; ALL PROJECTS</a>
-            <div class="sidebar-brand" id="sidebar-project-title">Project Manager</div>
+            <div class="sidebar-brand">Project Manager</div>
             <ul class="nav-list">
                 <li class="nav-item">
                     <a href="project-dashboard.html">
@@ -1449,7 +1449,7 @@
                     </svg>
                     <span>Task Summary</span>
                 </div>
-                <a href="tasks.html"
+                <a id="report-manage-tasks-link" href="tasks.html"
                     style="font-size: 12.5px; color: var(--primary); text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">
                     Manage Tasks &rarr;
                 </a>
@@ -1961,7 +1961,7 @@
                     TODO: 'Pending',
                     IN_PROGRESS: 'In Progress',
                     COMPLETED: 'Completed',
-                    BLOCKED: 'On Hold'
+                    BLOCKED: 'Pending'
                 })[String(t.status || 'TODO').toUpperCase()] || t.status || 'Pending';
                 const progress = Math.min(100, Math.max(0, parseInt(t.progress, 10) || 0));
 
@@ -2173,9 +2173,7 @@
                     const ap = localStorage.getItem('active_project');
                     if (ap) {
                         const proj = JSON.parse(ap);
-                        const brandEl = document.getElementById('sidebar-project-title');
                         const title = proj.title || proj.project_name;
-                        if (brandEl && title) brandEl.textContent = title;
                         const bannerEl = document.getElementById('report-banner-title');
                         if (bannerEl && title) bannerEl.textContent = title.toUpperCase();
                     }
@@ -2203,31 +2201,10 @@
                 console.warn("Auth sync skipped", err);
             }
 
-            let projectId = getActiveProjectId();
-            if (!projectId && db) {
-                try {
-                    const { data: firstProj } = await db.from('projects').select('*').order('project_id', { ascending: true }).limit(1).maybeSingle();
-                    if (firstProj) {
-                        const norm = {
-                            id: firstProj.project_id,
-                            project_id: firstProj.project_id,
-                            title: firstProj.project_name || 'Project',
-                            description: firstProj.description || '',
-                            status: firstProj.status || 'Planning',
-                            progress: Number(firstProj.progress) || 0
-                        };
-                        localStorage.setItem('active_project', JSON.stringify(norm));
-                        projectId = firstProj.project_id;
-                        const brandEl = document.getElementById('sidebar-project-title');
-                        if (brandEl && norm.title) brandEl.textContent = norm.title;
-                        const bannerEl = document.getElementById('report-banner-title');
-                        if (bannerEl && norm.title) bannerEl.textContent = norm.title.toUpperCase();
-                    }
-                } catch (e) { }
-            }
-
+            let projectId = null;
             try {
-                if (!projectId) throw new Error('No active cloud project is selected.');
+                const projectContext = await window.resolveActiveProjectContext(db);
+                projectId = projectContext.projectId;
                 const userId = await getCurrentUserId();
                 const { data: project, error } = await db.from('projects').select('*')
                     .eq('project_id', projectId).single();
@@ -2236,8 +2213,6 @@
                 document.getElementById('report-project-name').textContent = projectName;
                 const bannerEl = document.getElementById('report-banner-title');
                 if (bannerEl) bannerEl.textContent = projectName.toUpperCase();
-                const brandEl = document.getElementById('sidebar-project-title');
-                if (brandEl) brandEl.textContent = projectName;
                 let projectManagerName = '';
                 if (project.project_manager_auth_id) {
                     const { data: projectManager, error: managerError } = await db.from('team_members')
@@ -2405,14 +2380,8 @@
                 var btnBottom = document.getElementById('btn-print-bottom');
                 if (btnBanner) btnBanner.style.display = isPM ? '' : 'none';
                 if (btnBottom) btnBottom.style.display = isPM ? '' : 'none';
-                // "Manage Tasks →" vs "View Tasks →"
-                var links = document.querySelectorAll('a[href="tasks.html"]');
-                links.forEach(function (link) {
-                    var txt = link.textContent.trim();
-                    if (txt.indexOf('Tasks') !== -1) {
-                        link.textContent = isPM ? 'Manage Tasks \u2192' : 'View Tasks \u2192';
-                    }
-                });
+                var tasksLink = document.getElementById('report-manage-tasks-link');
+                if (tasksLink) tasksLink.textContent = isPM ? 'Manage Tasks \u2192' : 'View Tasks \u2192';
             }
             // Apply immediately (pre-cached role), then once auth fully resolves
             checkAndApply();

@@ -754,7 +754,7 @@
     <aside class="sidebar" id="sidebar">
         <div class="sidebar-top">
             <a href="dashboard.html" class="back-projects-link">&larr; ALL PROJECTS</a>
-            <div class="sidebar-brand" id="sidebar-project-title">Project Manager</div>
+            <div class="sidebar-brand">Project Manager</div>
             <ul class="nav-list">
                 <li class="nav-item">
                     <a href="project-dashboard.html">
@@ -1038,16 +1038,6 @@
                 try { await window.authReady; } catch (e) { return; }
             }
             // Sync project title in sidebar from localStorage
-            (function () {
-                try {
-                    const ap = localStorage.getItem('active_project');
-                    if (ap) {
-                        const proj = JSON.parse(ap);
-                        const brandEl = document.getElementById('sidebar-project-title');
-                        if (brandEl && proj.title) brandEl.textContent = proj.title;
-                    }
-                } catch (e) { }
-            })();
             const activeData = localStorage.getItem('active_project');
             let project = null;
 

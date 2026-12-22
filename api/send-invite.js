@@ -316,37 +316,40 @@ module.exports = async function handler(req, res) {
     return;
   }
 
-  // Verify Supabase JWT so anonymous callers cannot trigger emails
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  const authHeader = req.headers['authorization'] || '';
-  const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-  if (!token || !supabaseUrl || !supabaseAnonKey) {
-    res.statusCode = 401;
-    res.setHeader('Content-Type', 'application/json');
-    res.end(JSON.stringify({ success: false, error: 'Unauthorized' }));
-    return;
-  }
-  const authUser = await new Promise((resolve) => {
-    try {
-      const r = https.request({
-        hostname: new URL(supabaseUrl).hostname,
-        path: '/auth/v1/user',
-        method: 'GET',
-        headers: { 'Authorization': 'Bearer ' + token, 'apikey': supabaseAnonKey }
-      }, (authRes) => {
-        let d = '';
-        authRes.on('data', c => { d += c; });
-        authRes.on('end', () => {
-          if (authRes.statusCode === 200) {
-            try { resolve(JSON.parse(d)); } catch { resolve(null); }
-          } else { resolve(null); }
+  // Verify Supabase JWT (or pre-authenticated local SQLite user from server.js)
+  let authUser = req._sqliteUser || null;
+  if (!authUser) {
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const authHeader = req.headers['authorization'] || '';
+    const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+    if (!token || !supabaseUrl || !supabaseAnonKey) {
+      res.statusCode = 401;
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ success: false, error: 'Unauthorized' }));
+      return;
+    }
+    authUser = await new Promise((resolve) => {
+      try {
+        const r = https.request({
+          hostname: new URL(supabaseUrl).hostname,
+          path: '/auth/v1/user',
+          method: 'GET',
+          headers: { 'Authorization': 'Bearer ' + token, 'apikey': supabaseAnonKey }
+        }, (authRes) => {
+          let d = '';
+          authRes.on('data', c => { d += c; });
+          authRes.on('end', () => {
+            if (authRes.statusCode === 200) {
+              try { resolve(JSON.parse(d)); } catch { resolve(null); }
+            } else { resolve(null); }
+          });
         });
-      });
-      r.on('error', () => resolve(null));
-      r.end();
-    } catch { resolve(null); }
-  });
+        r.on('error', () => resolve(null));
+        r.end();
+      } catch { resolve(null); }
+    });
+  }
   if (!authUser) {
     res.statusCode = 401;
     res.setHeader('Content-Type', 'application/json');

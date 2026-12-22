@@ -34,7 +34,7 @@ powershell -NoProfile -Command "Get-NetFirewallRule -Direction Inbound -Action B
 echo.
 echo ============================================================
 echo  DONE. Other devices can now open:
-echo  http://172.16.9.102:3000
+echo  http://172.16.9.103:3000
 echo ============================================================
 echo.
 pause

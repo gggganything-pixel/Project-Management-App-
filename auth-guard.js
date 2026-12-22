@@ -72,7 +72,8 @@
         '/weekly-reports.html',
         '/audit-log.html',
         '/timeline.html',
-        '/profile.html'
+        '/profile.html',
+        '/user-management.html'
     ];
 
     function getPostLoginTarget(target) {
@@ -159,60 +160,29 @@
 
     var isLikelyAuthenticated = hasLikelySession();
 
-    // ─── ANTI-FLASH ───────────────────────────────────────────────────────────
-    // STRATEGY: Always hide EVERY page immediately using display:none in <head>.
-    //
-    // For protected pages (authenticated users):
-    //   - Page is hidden on navigation start (display:none)
-    //   - Each page calls window.revealPage() after rendering cached data
-    //     synchronously in DOMContentLoaded. This reveals the page with content
-    //     already filled — zero blank flash.
-    //
-    // For protected pages (unauthenticated users):
-    //   - Page stays hidden until auth check redirects to login.
-    //
-    // For login page (index.html) when authenticated:
-    //   - Hidden until redirect to dashboard fires.
-    //
-    // For login page (index.html) when not authenticated:
-    //   - Hidden briefly, revealed once the login form scripts have run.
+    // Hide only pages expected to redirect. Showing authenticated pages immediately
+    // avoids a blank flash on every full-page navigation.
+    var shouldHideUntilAuth = isPublicPage ? isLikelyAuthenticated : !isLikelyAuthenticated;
+    var hideStyle = null;
+    if (shouldHideUntilAuth) {
+        hideStyle = document.createElement('style');
+        hideStyle.id = 'auth-anti-flash';
+        hideStyle.textContent = 'body { display: none !important; }';
 
-    var hideStyle = document.createElement('style');
-    hideStyle.id = 'auth-anti-flash';
-    hideStyle.textContent = 'body { display: none !important; }';
-
-    if (document.head) {
-        document.head.appendChild(hideStyle);
-    } else if (document.documentElement) {
-        document.documentElement.appendChild(hideStyle);
+        if (document.head) {
+            document.head.appendChild(hideStyle);
+        } else if (document.documentElement) {
+            document.documentElement.appendChild(hideStyle);
+        }
     }
 
-    var pageRevealed = false;
+    var pageRevealed = !shouldHideUntilAuth;
     function revealPage() {
         if (pageRevealed) return;
         pageRevealed = true;
         if (hideStyle && hideStyle.parentNode) {
             hideStyle.parentNode.removeChild(hideStyle);
             hideStyle = null;
-        }
-        // Trigger a tiny fade-in for smoothness
-        if (document.body) {
-            document.body.style.opacity = '0';
-            document.body.style.transition = 'opacity 0.12s ease';
-            // Use rAF so the initial opacity:0 is painted before transition starts
-            requestAnimationFrame(function () {
-                requestAnimationFrame(function () {
-                    if (document.body) {
-                        document.body.style.opacity = '1';
-                        setTimeout(function () {
-                            if (document.body) {
-                                document.body.style.opacity = '';
-                                document.body.style.transition = '';
-                            }
-                        }, 130);
-                    }
-                });
-            });
         }
     }
 
@@ -261,20 +231,8 @@
     // roles. Enforcement is UI-level: mutating buttons/handlers are disabled
     // with an explanatory toast, and form submissions are blocked elsewhere.
     window.__userRole = null;
-    try {
-        var preCachedRole = sessionStorage.getItem('cached_user_role') || localStorage.getItem('cached_user_role') || '';
-        if (preCachedRole) window.__userRole = preCachedRole;
-    } catch (e) { }
     window.isProjectManager = function () {
-        if (window.__userRole === 'PROJECT_MANAGER' || window.__userRole === 'ADMIN') return true;
-        try {
-            var ap = JSON.parse(localStorage.getItem('active_project') || '{}');
-            var cachedUid = sessionStorage.getItem('cached_user_id') || localStorage.getItem('cached_user_id');
-            if (ap && ap.owner_user_id && cachedUid && String(ap.owner_user_id) === String(cachedUid)) {
-                return true;
-            }
-        } catch (e) { }
-        return false;
+        return window.__userRole === 'PROJECT_MANAGER' || window.__userRole === 'ADMIN';
     };
 
     var ROLE_GUARD_EXEMPT_PAGES = [
@@ -452,37 +410,56 @@
         if (!window.db) return profileData;
 
         try {
-            // 1. Session cache fast path
-            try {
-                var raw = sessionStorage.getItem('vp_' + user.id);
-                if (raw) {
-                    var cached = JSON.parse(raw);
-                    if (cached && cached.user_id === user.id) return cached;
-                }
-            } catch (e) { }
-
-            // 2. Query profiles by user_id
+            // 1. Read the database profile first. A cached role must never override
+            //    an administrator's newer role assignment.
             var r1 = await window.db.from('profiles')
                 .select('user_id, email, full_name, role')
                 .eq('user_id', user.id).maybeSingle();
             if (r1.data) {
+                var databaseRole = String(r1.data.role || '').toUpperCase();
+                if (['ADMIN', 'PROJECT_MANAGER', 'TEAM_MEMBER'].indexOf(databaseRole) >= 0) {
+                    r1.data.role = databaseRole;
+                } else {
+                    r1.data.role = 'TEAM_MEMBER';
+                }
                 try { sessionStorage.setItem('vp_' + user.id, JSON.stringify(r1.data)); } catch (e) { }
+                try { sessionStorage.setItem('cached_user_role', r1.data.role); } catch (e) { }
+                try { localStorage.setItem('cached_user_role', r1.data.role); } catch (e) { }
                 try { localStorage.setItem('registered_user_' + user.id, 'true'); } catch (e) { }
                 return r1.data;
             }
 
-            // 3. Query profiles by email and associate with user_id
+            // 2. Query profiles by email before using cached role data.
             if (user.email) {
                 var r2 = await window.db.from('profiles')
                     .select('user_id, email, full_name, role')
                     .eq('email', user.email).maybeSingle();
                 if (r2.data) {
+                    var emailProfileRole = String(r2.data.role || '').toUpperCase();
+                    r2.data.role = ['ADMIN', 'PROJECT_MANAGER', 'TEAM_MEMBER'].indexOf(emailProfileRole) >= 0
+                        ? emailProfileRole
+                        : 'TEAM_MEMBER';
                     window.db.from('profiles').update({ user_id: user.id }).eq('email', user.email).then(function () { }).catch(function () { });
                     try { sessionStorage.setItem('vp_' + user.id, JSON.stringify(r2.data)); } catch (e) { }
                     try { localStorage.setItem('registered_user_' + user.id, 'true'); } catch (e) { }
                     return r2.data;
                 }
             }
+
+            // 3. Session cache fallback only when no database profile is available.
+            try {
+                var raw = sessionStorage.getItem('vp_' + user.id);
+                if (raw) {
+                    var cached = JSON.parse(raw);
+                    if (cached && cached.user_id === user.id) {
+                        var cachedRole = String(cached.role || '').toUpperCase();
+                        cached.role = ['ADMIN', 'PROJECT_MANAGER', 'TEAM_MEMBER'].indexOf(cachedRole) >= 0
+                            ? cachedRole
+                            : 'TEAM_MEMBER';
+                        return cached;
+                    }
+                }
+            } catch (e) { }
 
             // 4. Auto-provision missing profile row in Supabase database
             try {
@@ -592,14 +569,8 @@
     }
 
     function populateCachedUserInfo() {
-        if (isPublicPage) return; // Do not apply cached role or user info on public login pages
+        if (isPublicPage) return; // Do not apply cached user info on public login pages
         try {
-            // Apply cached role immediately so edit controls gray out without waiting
-            var cachedRole = sessionStorage.getItem('cached_user_role') || localStorage.getItem('cached_user_role') || '';
-            if (cachedRole) {
-                window.__userRole = cachedRole;
-                if (typeof applyRoleGuard === 'function') applyRoleGuard();
-            }
             var email = sessionStorage.getItem('cached_user_email') || localStorage.getItem('cached_user_email') || '';
             var name = sessionStorage.getItem('cached_user_name') || localStorage.getItem('cached_user_name') || (email ? email.split('@')[0] : '');
             if (email) {
@@ -643,8 +614,16 @@
     }
 
     // ─── LOGOUT ──────────────────────────────────────────────────────────────
+    function clearCachedProjectState() {
+        try {
+            localStorage.removeItem('active_project');
+            localStorage.removeItem('cached_projects_list');
+        } catch (e) { }
+    }
+
     window.handleLogout = async function () {
         try { if (window.db) await window.db.auth.signOut(); } catch (e) { }
+        clearCachedProjectState();
         try {
             localStorage.removeItem('cached_user_email');
             localStorage.removeItem('cached_user_name');
@@ -691,6 +670,17 @@
             }
 
             var user = session.user;
+            try {
+                var cachedUserId = sessionStorage.getItem('cached_user_id') || localStorage.getItem('cached_user_id');
+                if (cachedUserId && cachedUserId !== user.id) {
+                    ['active_project', 'cached_projects_list', 'cached_user_email', 'cached_user_name', 'cached_user_role', 'cached_user_id']
+                        .forEach(function (key) { localStorage.removeItem(key); });
+                    ['cached_user_email', 'cached_user_name', 'cached_user_role', 'cached_user_id']
+                        .forEach(function (key) { sessionStorage.removeItem(key); });
+                    window.__userRole = null;
+                    syncPrivilegedNavigationLink(null);
+                }
+            } catch (e) { }
             var record = await verifyUserProfile(user);
 
             // Resolve role for the guard and cache it for next page load
@@ -700,6 +690,7 @@
                     .setItem('cached_user_role', window.__userRole);
             } catch (e) { }
             applyRoleGuard();
+            syncPrivilegedNavigationLink(window.__userRole);
             // Notify any page-level scripts that the real role is now known
             try { window.dispatchEvent(new CustomEvent('userroleresolved')); } catch (e) { }
 
@@ -743,6 +734,7 @@
 
         window.db.auth.onAuthStateChange(async function (event, session) {
             if (event === 'SIGNED_OUT') {
+                clearCachedProjectState();
                 if (!isPublicPage) window.location.replace('index.html');
             } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
                 if (session && session.user) await enforceAuth(session);
@@ -760,8 +752,94 @@
         }
     }
 
+    function normalizeSidebarIcons() {
+        var iconPaths = {
+            'project-dashboard.html': 'M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z',
+            'project-details.html': 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z',
+            'tasks.html': 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4',
+            'task-board.html': 'M3 4h7v16H3zM14 4h7v7h-7zM14 14h7v6h-7z',
+            'milestones.html': 'M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2z',
+            'timeline.html': 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z',
+            'add-diary-entry.html': 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253',
+            'team-members.html': 'M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z',
+            'issues.html': 'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z',
+            'weekly-reports.html': 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z',
+            'project-report.html': 'M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z',
+            'audit-log.html': 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01',
+            'user-management.html': 'M16 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2m6-10a4 4 0 100-8 4 4 0 000 8zm7-3v6m3-3h-6'
+        };
+        var links = document.querySelectorAll('.nav-list a[href]');
+        links.forEach(function (link) {
+            var href = link.getAttribute('href') || '';
+            var page = href.split(/[?#]/)[0].split('/').pop().toLowerCase();
+            var pathData = iconPaths[page];
+            var svg = link.querySelector('svg');
+            if (!svg) return;
+
+            svg.setAttribute('viewBox', '0 0 24 24');
+            svg.setAttribute('fill', 'none');
+            svg.setAttribute('stroke', 'currentColor');
+            svg.setAttribute('stroke-width', '2');
+            svg.setAttribute('stroke-linecap', 'round');
+            svg.setAttribute('stroke-linejoin', 'round');
+            if (!pathData) return;
+            while (svg.firstChild) svg.removeChild(svg.firstChild);
+            var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            path.setAttribute('d', pathData);
+            svg.appendChild(path);
+        });
+    }
+
+    function syncPrivilegedNavigationLink(role) {
+        var hasAccess = role === 'ADMIN' || role === 'PROJECT_MANAGER';
+        document.querySelectorAll('.nav-list').forEach(function (nav) {
+            var existingLink = nav.querySelector('a[href$="user-management.html"]');
+            if (!hasAccess) {
+                var existingItem = existingLink && existingLink.closest('.nav-item');
+                if (existingItem && existingItem.parentNode === nav) nav.removeChild(existingItem);
+                return;
+            }
+            if (existingLink) {
+                var currentItem = existingLink.closest('.nav-item');
+                if (currentItem) currentItem.classList.toggle('active', currentPath.endsWith('/user-management.html'));
+                return;
+            }
+
+            var item = document.createElement('li');
+            item.className = 'nav-item';
+            if (currentPath.endsWith('/user-management.html')) item.classList.add('active');
+
+            var link = document.createElement('a');
+            link.href = 'user-management.html';
+            var icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            icon.setAttribute('viewBox', '0 0 24 24');
+            icon.setAttribute('fill', 'none');
+            icon.setAttribute('stroke', 'currentColor');
+            icon.setAttribute('stroke-width', '2');
+            icon.setAttribute('stroke-linecap', 'round');
+            icon.setAttribute('stroke-linejoin', 'round');
+            var iconPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            iconPath.setAttribute('d', 'M16 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2m6-10a4 4 0 100-8 4 4 0 000 8zm7-3v6m3-3h-6');
+            icon.appendChild(iconPath);
+            link.appendChild(icon);
+            link.appendChild(document.createTextNode('User Management'));
+            item.appendChild(link);
+
+            var auditLink = nav.querySelector('a[href$="audit-log.html"]');
+            var auditItem = auditLink && auditLink.closest('.nav-item');
+            if (auditItem && auditItem.parentNode === nav) {
+                auditItem.insertAdjacentElement('afterend', item);
+            } else {
+                nav.appendChild(item);
+            }
+        });
+        normalizeSidebarIcons();
+    }
+
     // ─── BOOTSTRAP ───────────────────────────────────────────────────────────
     function bootstrap() {
+        normalizeSidebarIcons();
+
         if (SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase && typeof window.supabase.createClient === 'function') {
             if (!window.db) {
                 window.db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -771,6 +849,14 @@
         }
 
         populateCachedUserInfo();
+        if (isLikelyAuthenticated) {
+            var cachedRole = '';
+            try {
+                cachedRole = sessionStorage.getItem('cached_user_role') || localStorage.getItem('cached_user_role') || '';
+            } catch (e) { }
+            // This cache only avoids sidebar reflow; the API still verifies every privileged action.
+            syncPrivilegedNavigationLink(String(cachedRole).toUpperCase());
+        }
 
         // For authenticated users on protected pages:
         // Each page's own DOMContentLoaded handler calls window.revealPage() 

@@ -766,7 +766,7 @@
     <aside class="sidebar" id="sidebar">
         <div class="sidebar-top">
             <a href="dashboard.html" class="back-projects-link">&larr; ALL PROJECTS</a>
-            <div class="sidebar-brand" id="sidebar-project-title">Project Manager</div>
+            <div class="sidebar-brand">Project Manager</div>
             <ul class="nav-list">
                 <li class="nav-item">
                     <a href="project-dashboard.html">
@@ -1105,14 +1105,6 @@
                 closeSidebar();
             }
 
-            try {
-                var activeProj = JSON.parse(localStorage.getItem('active_project') || '{}');
-                var projectName = activeProj.title || activeProj.name || activeProj.project_name || localStorage.getItem('current_project_name');
-                if (projectName) {
-                    var el = document.getElementById('sidebar-project-title');
-                    if (el) el.textContent = projectName;
-                }
-            } catch (e) { }
         })();
 
 

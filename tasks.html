@@ -1206,7 +1206,7 @@
     <aside class="sidebar" id="sidebar">
         <div class="sidebar-top">
             <a href="dashboard.html" class="back-projects-link">&larr; ALL PROJECTS</a>
-            <div class="sidebar-brand" id="sidebar-project-title">Project Manager</div>
+            <div class="sidebar-brand">Project Manager</div>
             <ul class="nav-list">
                 <li class="nav-item">
                     <a href="project-dashboard.html">
@@ -1397,7 +1397,6 @@
                 <option value="">All Statuses</option>
                 <option value="Pending">Pending</option>
                 <option value="In Progress">In Progress</option>
-                <option value="On Hold">On Hold</option>
                 <option value="Completed">Completed</option>
             </select>
             <button type="button" onclick="resetFilters()"
@@ -1543,7 +1542,6 @@
                         <select id="task-status">
                             <option value="Pending" selected>Pending</option>
                             <option value="In Progress">In Progress</option>
-                            <option value="On Hold">On Hold</option>
                             <option value="Completed">Completed</option>
                         </select>
                     </div>
@@ -1675,28 +1673,7 @@
             if (!data.user) {
                 throw new Error('Sign in before continuing.');
             }
-            let project = JSON.parse(localStorage.getItem('active_project') || 'null');
-            let projectId = Number(project && (project.project_id || project.id));
-            if (!Number.isSafeInteger(projectId) || projectId < 1) {
-                const { data: projData, error: projErr } = await db.from('projects').select('*').order('project_id', { ascending: true }).limit(1).maybeSingle();
-                if (projErr) throw projErr;
-                if (projData) {
-                    const norm = {
-                        id: projData.project_id,
-                        project_id: projData.project_id,
-                        title: projData.project_name || 'Project',
-                        description: projData.description || '',
-                        status: projData.status || 'Planning',
-                        progress: Number(projData.progress) || 0
-                    };
-                    localStorage.setItem('active_project', JSON.stringify(norm));
-                    projectId = projData.project_id;
-                    const brandEl = document.getElementById('sidebar-project-title');
-                    if (brandEl && norm.title) brandEl.textContent = norm.title;
-                } else {
-                    throw new Error('No shared projects found. Please create a project first from the dashboard.');
-                }
-            }
+            const { projectId } = await window.resolveActiveProjectContext(dbClient);
             return { userId: data.user.id, projectId };
         }
 
@@ -1848,13 +1825,13 @@
                 start: t.start_date || t.start || '',
                 due: t.due_date || t.due || '',
                 priority: ({ LOW: 'Low', MEDIUM: 'Medium', HIGH: 'High', URGENT: 'Critical' })[priority] || 'Medium',
-                status: ({ TODO: 'Pending', IN_PROGRESS: 'In Progress', COMPLETED: 'Completed', BLOCKED: 'On Hold' })[status] || 'Pending',
+                status: ({ TODO: 'Pending', IN_PROGRESS: 'In Progress', COMPLETED: 'Completed', BLOCKED: 'Pending' })[status] || 'Pending',
                 progress: Number(t.progress) || 0
             };
         }
 
         function taskStatusToDatabase(status) {
-            return ({ Pending: 'TODO', 'In Progress': 'IN_PROGRESS', Completed: 'COMPLETED', 'On Hold': 'BLOCKED' })[status] || 'TODO';
+            return ({ Pending: 'TODO', 'In Progress': 'IN_PROGRESS', Completed: 'COMPLETED' })[status] || 'TODO';
         }
 
         function taskPriorityToDatabase(priority) {
@@ -1869,7 +1846,7 @@
         }
 
         function statusBadge(s) {
-            const map = { Pending: 'pending', 'In Progress': 'in-progress', 'On Hold': 'on-hold', Completed: 'completed' }
+            const map = { Pending: 'pending', 'In Progress': 'in-progress', Completed: 'completed' }
             window.statusBadge = statusBadge;
             return `<span class="badge-status ${map[s] || 'pending'}">${s}</span>`;
         }
@@ -2483,7 +2460,6 @@
 
             list.forEach(t => {
                 let targetCol = t.status;
-                if (targetCol === 'On Hold') targetCol = 'Pending';
                 if (!cols[targetCol]) targetCol = 'Pending';
 
                 counts[targetCol] = (counts[targetCol] || 0) + 1;
@@ -2605,17 +2581,6 @@
                 }
             }
 
-            (function () {
-                try {
-                    const ap = localStorage.getItem('active_project');
-                    if (ap) {
-                        const proj = JSON.parse(ap);
-                        const brandEl = document.getElementById('sidebar-project-title');
-                        if (brandEl && proj.title) brandEl.textContent = proj.title;
-                    }
-                } catch (e) { }
-            })();
-
             document.querySelectorAll('.btn-add-task').forEach(btn => {
                 btn.onclick = (e) => { e.preventDefault(); openModal(); };
             });
@@ -2727,7 +2692,7 @@
         })();
     </script>
     <script src="notifications.js"></script>
-    <script src="utils/audit-log.js"></script>
+    <script src="audit-log.js"></script>
 </body>
 
 </html>

@@ -604,7 +604,7 @@ initial-scale=1.0">
     <aside class="sidebar" id="sidebar">
         <div class="sidebar-top">
             <a href="dashboard.html" class="back-projects-link">&larr; ALL PROJECTS</a>
-            <div class="sidebar-brand" id="sidebar-project-title">Project Manager</div>
+            <div class="sidebar-brand">Project Manager</div>
             <ul class="nav-list">
                 <li class="nav-item">
                     <a href="project-dashboard.html">
@@ -827,17 +827,6 @@ initial-scale=1.0">
         const db = window.db || null;
 
         let members = [];
-        async function getCurrentUserId() {
-            if (window.authReady) {
-                try { await window.authReady; } catch (e) { throw new Error('User not authenticated'); }
-            }
-            const dbClient = window.db || db;
-            if (!dbClient) throw new Error('Supabase is not configured.');
-            const { data: { user }, error } = await dbClient.auth.getUser();
-            if (error) throw error;
-            if (!user) throw new Error('Sign in before managing team members.');
-            return user.id;
-        }
 
         function getActiveProjectId() {
             const params = new URLSearchParams(window.location.search);
@@ -1280,7 +1269,6 @@ initial-scale=1.0">
                 if (!db) throw new Error('Supabase is not configured. Team members cannot be saved.');
                 const projectId = getActiveProjectId();
                 if (!projectId) throw new Error('No active project is selected. Choose a project before saving a team member.');
-                const userId = await getCurrentUserId();
                 if (id) {
                     const { data, error } = await db.from('team_members').update(memberData)
                         .eq('team_member_id', id)
@@ -1291,7 +1279,6 @@ initial-scale=1.0">
                     if (idx !== -1) members[idx] = data;
                 } else {
                     const payload = { ...memberData, project_id: projectId };
-                    if (userId) payload.user_id = userId;
                     const { data, error } = await db.from('team_members')
                         .insert([payload])
                         .select().single();
@@ -1469,9 +1456,6 @@ initial-scale=1.0">
                 try {
                     const { data: proj } = await db.from('projects').select('*').eq('project_id', projectId).maybeSingle();
                     if (proj) {
-                        const brandEl = document.getElementById('sidebar-project-title');
-                        if (brandEl) brandEl.textContent = proj.project_name || 'Project';
-
                         localStorage.setItem('active_project', JSON.stringify({
                             id: proj.project_id,
                             project_id: proj.project_id,

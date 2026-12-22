@@ -732,7 +732,7 @@
     <aside class="sidebar" id="sidebar">
         <div class="sidebar-top">
             <a href="dashboard.html" class="back-projects-link">&larr; ALL PROJECTS</a>
-            <div class="sidebar-brand" id="sidebar-project-title">Project Manager</div>
+            <div class="sidebar-brand">Project Manager</div>
             <ul class="nav-list">
                 <li class="nav-item">
                     <a href="project-dashboard.html">
@@ -1221,8 +1221,6 @@
             if (!project) throw new Error('That project history is not available.');
 
             window.__auditLogProjectId = projectId;
-            const brandEl = document.getElementById('sidebar-project-title');
-            if (brandEl) brandEl.textContent = project.name;
             const clearButton = document.getElementById('clear-audit-log');
             clearButton.style.display = project.ownerId === window.__auditLogUserId
                 ? 'inline-flex'
@@ -1252,16 +1250,6 @@
                 try { await window.authReady; } catch (e) { return; }
             }
             // Sync project title in sidebar from localStorage
-            (function() {
-                try {
-                    const ap = localStorage.getItem('active_project');
-                    if (ap) {
-                        const proj = JSON.parse(ap);
-                        const brandEl = document.getElementById('sidebar-project-title');
-                        if (brandEl && proj.title) brandEl.textContent = proj.title;
-                    }
-                } catch(e) {}
-            })();
             try {
                 if (!window.db) throw new Error('Supabase is not configured.');
                 const { data: authData, error: authError } = await window.db.auth.getUser();
@@ -1349,7 +1337,7 @@
     </script>
 
     <!-- Dependencies -->
-    <script src="utils/audit-log.js"></script>
+    <script src="audit-log.js"></script>
     <script src="notifications.js"></script>
 </body>
 

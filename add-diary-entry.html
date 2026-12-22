@@ -948,7 +948,7 @@
     <aside class="sidebar" id="sidebar">
         <div class="sidebar-top">
             <a href="dashboard.html" class="back-projects-link">&larr; ALL PROJECTS</a>
-            <div class="sidebar-brand" id="sidebar-project-title">Project Manager</div>
+            <div class="sidebar-brand">Project Manager</div>
             <ul class="nav-list">
                 <li class="nav-item">
                     <a href="project-dashboard.html">
@@ -1268,6 +1268,11 @@
         // Use the global Supabase client initialized by auth-guard.js
         const db = window.db || null;
 
+        function canManageDiaryEntries() {
+            const role = String(window.__userRole || '').toUpperCase();
+            return role === 'PROJECT_MANAGER' || role === 'ADMIN';
+        }
+
         let allEntries = [];
         async function getDiaryProjectContext() {
             if (window.authReady) {
@@ -1278,28 +1283,7 @@
             const { data, error } = await dbClient.auth.getUser();
             if (error) throw error;
             if (!data.user) throw new Error('Sign in before continuing.');
-            let project = JSON.parse(localStorage.getItem('active_project') || 'null');
-            let projectId = Number(project && (project.project_id || project.id));
-            if (!Number.isSafeInteger(projectId) || projectId < 1) {
-                const { data: projData, error: projErr } = await db.from('projects').select('*').order('project_id', { ascending: true }).limit(1).maybeSingle();
-                if (projErr) throw projErr;
-                if (projData) {
-                    const norm = {
-                        id: projData.project_id,
-                        project_id: projData.project_id,
-                        title: projData.project_name || 'Project',
-                        description: projData.description || '',
-                        status: projData.status || 'Planning',
-                        progress: Number(projData.progress) || 0
-                    };
-                    localStorage.setItem('active_project', JSON.stringify(norm));
-                    projectId = projData.project_id;
-                    const brandEl = document.getElementById('sidebar-project-title');
-                    if (brandEl && norm.title) brandEl.textContent = norm.title;
-                } else {
-                    throw new Error('No shared projects found. Please create a project first from the dashboard.');
-                }
-            }
+            const { projectId } = await window.resolveActiveProjectContext(dbClient);
             return { ownerUserId: data.user.id, project_id: projectId };
         }
 
@@ -1334,16 +1318,6 @@
                 }
             }
             // Sync project title in sidebar from localStorage
-            (function () {
-                try {
-                    const ap = localStorage.getItem('active_project');
-                    if (ap) {
-                        const proj = JSON.parse(ap);
-                        const brandEl = document.getElementById('sidebar-project-title');
-                        if (brandEl && proj.title) brandEl.textContent = proj.title;
-                    }
-                } catch (e) { }
-            })();
             try {
                 const context = await getDiaryProjectContext();
                 const { data, error } = await db.from('diary_logs').select('*')
@@ -1633,14 +1607,23 @@
             document.getElementById('formView').style.display = 'block';
 
             const form = document.getElementById('diary-form');
+            const isReadOnly = Boolean(entryId) && !canManageDiaryEntries();
             form.reset();
+            form.querySelectorAll('input, textarea, select').forEach((control) => {
+                if (control.type !== 'hidden') control.disabled = isReadOnly;
+            });
+            const saveButton = form.querySelector('.btn-save');
+            if (saveButton) saveButton.style.display = isReadOnly ? 'none' : '';
+            const removeAttachmentButton = form.querySelector('.btn-remove-att');
+            if (removeAttachmentButton) removeAttachmentButton.style.display = isReadOnly ? 'none' : '';
+
             const fileInput = document.getElementById('file-upload');
             if (fileInput) fileInput.value = '';
             const display = document.getElementById('file-name-display');
             if (display) display.textContent = '';
 
             if (entryId) {
-                document.querySelector('#formView .page-title').textContent = 'Edit Diary Entry';
+                document.querySelector('#formView .page-title').textContent = isReadOnly ? 'View Diary Entry' : 'Edit Diary Entry';
                 const entry = allEntries.find(e => (e.diary_id || e.id) == entryId);
 
                 if (entry) {
@@ -1664,6 +1647,8 @@
                 window._pendingDiaryAttachment = null;
                 renderFormAttachmentCard(null);
             }
+            const uploadPrompt = document.getElementById('attachment-upload-prompt');
+            if (uploadPrompt && isReadOnly) uploadPrompt.style.display = 'none';
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
@@ -1735,6 +1720,7 @@
             }
 
             tbody.innerHTML = '';
+            const canManage = canManageDiaryEntries();
 
             if (entries.length === 0) {
                 tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 36px 20px;">No diary entries found.</td></tr>';
@@ -1753,27 +1739,33 @@
                     <td>${renderDiaryAttachmentCell(rowId, entry.attachment)}</td>
                     <td>
                         <div class="action-btns">
-                            <button class="btn-icon" title="View / Edit">
+                            <button class="btn-icon" title="${canManage ? 'View / Edit' : 'View'}">
                                 <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                             </button>
-                            <button class="btn-icon" title="Edit">
+                            ${canManage ? `<button class="btn-icon" title="Edit">
                                 <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
                             </button>
                             <button class="btn-icon delete" title="Delete">
                                 <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                            </button>
+                            </button>` : ''}
                         </div>
                     </td>
                 `;
                 const actionButtons = tr.querySelectorAll('.action-btns button');
                 actionButtons[0].addEventListener('click', () => showFormView(rowId));
-                actionButtons[1].addEventListener('click', () => showFormView(rowId));
-                actionButtons[2].addEventListener('click', () => deleteEntry(rowId));
+                if (canManage) {
+                    actionButtons[1].addEventListener('click', () => showFormView(rowId));
+                    actionButtons[2].addEventListener('click', () => deleteEntry(rowId));
+                }
                 tbody.appendChild(tr);
             });
         }
 
         async function deleteEntry(id) {
+            if (!canManageDiaryEntries()) {
+                alert('Only Project Managers and Admins can delete diary entries.');
+                return;
+            }
             if (!confirm('Are you sure you want to delete this diary entry?')) return;
             try {
                 const context = await getDiaryProjectContext();
@@ -1821,6 +1813,11 @@
             event.preventDefault();
 
             const entryId = document.getElementById('entry-id').value;
+            if (entryId && !canManageDiaryEntries()) {
+                alert('Team members can view diary entries but cannot edit them.');
+                showListView();
+                return;
+            }
 
             const entryData = {
                 date: document.getElementById('entry-date').value,

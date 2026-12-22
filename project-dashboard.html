@@ -818,7 +818,7 @@
             <a href="dashboard.html" class="back-projects-link back-link">
                 &larr; ALL PROJECTS
             </a>
-            <div class="sidebar-brand" id="sidebar-project-title">Project Manager</div>
+            <div class="sidebar-brand">Project Manager</div>
             <ul class="nav-list">
                 <li class="nav-item active">
                     <a href="project-dashboard.html">
@@ -1391,16 +1391,6 @@
         // ==========================================
         document.addEventListener('DOMContentLoaded', async function () {
             // Sync project title in sidebar from localStorage
-            (function () {
-                try {
-                    const ap = localStorage.getItem('active_project');
-                    if (ap) {
-                        const proj = JSON.parse(ap);
-                        const brandEl = document.getElementById('sidebar-project-title');
-                        if (brandEl && proj.title) brandEl.textContent = proj.title;
-                    }
-                } catch (e) { }
-            })();
             const authDb = window.db || null;
             dashboardDb = authDb;
 
@@ -1616,7 +1606,7 @@
         })();
     </script>
     <script src="notifications.js"></script>
-    <script src="utils/audit-log.js"></script>
+    <script src="audit-log.js"></script>
 </body>
 
 </html>

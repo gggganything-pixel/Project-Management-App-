@@ -1510,7 +1510,7 @@
     <aside class="sidebar" id="sidebar">
         <div class="sidebar-top">
             <a href="dashboard.html" class="back-projects-link">&larr; ALL PROJECTS</a>
-            <div class="sidebar-brand" id="sidebar-project-title">Project Manager</div>
+            <div class="sidebar-brand">Project Manager</div>
             <ul class="nav-list">
                 <li class="nav-item">
                     <a href="project-dashboard.html">
@@ -1994,7 +1994,7 @@
                         TODO: 'Pending',
                         IN_PROGRESS: 'In Progress',
                         COMPLETED: 'Completed',
-                        BLOCKED: 'On Hold'
+                        BLOCKED: 'Pending'
                     })[status] || 'Pending',
                     startDate: startDate ? `${startDate.getFullYear()}-${String(startDate.getMonth() + 1).padStart(2, '0')}-${String(startDate.getDate()).padStart(2, '0')}` : null,
                     dueDate: dueDate ? `${dueDate.getFullYear()}-${String(dueDate.getMonth() + 1).padStart(2, '0')}-${String(dueDate.getDate()).padStart(2, '0')}` : null
@@ -2043,16 +2043,6 @@
             if (window.authReady) {
                 try { await window.authReady; } catch (e) { return; }
             }
-            (function () {
-                try {
-                    const ap = localStorage.getItem('active_project');
-                    if (ap) {
-                        const proj = JSON.parse(ap);
-                        const brandEl = document.getElementById('sidebar-project-title');
-                        if (brandEl && proj.title) brandEl.textContent = proj.title;
-                    }
-                } catch (e) { }
-            })();
             let projectId = null;
             let milestoneData = [];
             let taskData = [];
@@ -2060,29 +2050,10 @@
                 if (!window.db) throw new Error('Supabase is not configured.');
                 const { data: authData, error: authError } = await window.db.auth.getUser();
                 if (authError) throw authError;
-                let project = JSON.parse(localStorage.getItem('active_project') || 'null');
-                projectId = Number(project && (project.project_id || project.id));
                 if (!authData.user) throw new Error('Sign in before viewing timeline.');
-                if (!Number.isSafeInteger(projectId) || projectId < 1) {
-                    const { data: projData, error: projErr } = await window.db.from('projects').select('*').order('project_id', { ascending: true }).limit(1).maybeSingle();
-                    if (projErr) throw projErr;
-                    if (projData) {
-                        const norm = {
-                            id: projData.project_id,
-                            project_id: projData.project_id,
-                            title: projData.project_name || 'Project',
-                            description: projData.description || '',
-                            status: projData.status || 'Planning',
-                            progress: Number(projData.progress) || 0
-                        };
-                        localStorage.setItem('active_project', JSON.stringify(norm));
-                        projectId = projData.project_id;
-                        const brandEl = document.getElementById('sidebar-project-title');
-                        if (brandEl && norm.title) brandEl.textContent = norm.title;
-                    } else {
-                        throw new Error('No shared projects found. Please create a project first from the dashboard.');
-                    }
-                }
+                const projectContext = await window.resolveActiveProjectContext(window.db);
+                let project = projectContext.project;
+                projectId = projectContext.projectId;
                 const { data: projectData, error: projectError } = await window.db.from('projects')
                     .select('*').eq('project_id', projectId).single();
                 if (projectError) throw projectError;
@@ -2096,8 +2067,6 @@
                     dueDate: projectData.end_date || ''
                 };
                 localStorage.setItem('active_project', JSON.stringify(project));
-                const brandEl = document.getElementById('sidebar-project-title');
-                if (brandEl) brandEl.textContent = project.title;
 
                 const [milestonesResult, tasksResult] = await Promise.all([
                     window.db.from('milestones').select('*')

@@ -22,7 +22,7 @@ if %errorLevel% NEQ 0 (
 
 :: Add hosts entries
 set HOSTS=C:\Windows\System32\drivers\etc\hosts
-set IP=172.16.9.102
+set IP=172.16.9.103
 
 :: Check if already exists
 findstr /C:"projecthub.local" "%HOSTS%" >nul 2>&1
@@ -30,10 +30,10 @@ if %errorLevel% EQU 0 (
     echo [OK] projecthub.local is already in your hosts file.
 ) else (
     echo.>> "%HOSTS%"
-    echo 172.16.9.102	projecthub.local>> "%HOSTS%"
-    echo 172.16.9.102	www.projecthub.local>> "%HOSTS%"
-    echo [ADDED] 172.16.9.102  projecthub.local
-    echo [ADDED] 172.16.9.102  www.projecthub.local
+    echo 172.16.9.103	projecthub.local>> "%HOSTS%"
+    echo 172.16.9.103	www.projecthub.local>> "%HOSTS%"
+    echo [ADDED] 172.16.9.103  projecthub.local
+    echo [ADDED] 172.16.9.103  www.projecthub.local
 )
 
 :: Open firewall port 3000 so other PCs on the LAN can connect
@@ -51,7 +51,7 @@ echo [DONE] DNS cache flushed.
 echo.
 echo ============================================================
 echo  SUCCESS! Open your browser and go to:
-echo  http://172.16.9.102:3000
+echo  http://172.16.9.103:3000
 echo  http://projecthub.local:3000
 echo ============================================================
 echo.

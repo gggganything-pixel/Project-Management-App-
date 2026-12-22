@@ -643,7 +643,7 @@
     <aside class="sidebar" id="sidebar">
         <div class="sidebar-top">
             <a href="dashboard.html" class="back-projects-link">&larr; ALL PROJECTS</a>
-            <div class="sidebar-brand" id="sidebar-project-title">Project Manager</div>
+            <div class="sidebar-brand">Project Manager</div>
             <ul class="nav-list">
                 <li class="nav-item">
                     <a href="project-dashboard.html">
@@ -855,28 +855,7 @@
             const { data, error } = await dbClient.auth.getUser();
             if (error) throw error;
             if (!data.user) throw new Error('Sign in before continuing.');
-            let project = JSON.parse(localStorage.getItem('active_project') || 'null');
-            let projectId = Number(project && (project.project_id || project.id));
-            if (!Number.isSafeInteger(projectId) || projectId < 1) {
-                const { data: projData, error: projErr } = await db.from('projects').select('*').order('project_id', { ascending: true }).limit(1).maybeSingle();
-                if (projErr) throw projErr;
-                if (projData) {
-                    const norm = {
-                        id: projData.project_id,
-                        project_id: projData.project_id,
-                        title: projData.project_name || 'Project',
-                        description: projData.description || '',
-                        status: projData.status || 'Planning',
-                        progress: Number(projData.progress) || 0
-                    };
-                    localStorage.setItem('active_project', JSON.stringify(norm));
-                    projectId = projData.project_id;
-                    const brandEl = document.getElementById('sidebar-project-title');
-                    if (brandEl && norm.title) brandEl.textContent = norm.title;
-                } else {
-                    throw new Error('No shared projects found. Please create a project first from the dashboard.');
-                }
-            }
+            const { projectId } = await window.resolveActiveProjectContext(dbClient);
             return { ownerUserId: data.user.id, project_id: projectId };
         }
 
@@ -1084,16 +1063,6 @@
                     return;
                 }
             }
-            (function () {
-                try {
-                    const ap = localStorage.getItem('active_project');
-                    if (ap) {
-                        const proj = JSON.parse(ap);
-                        const brandEl = document.getElementById('sidebar-project-title');
-                        if (brandEl && proj.title) brandEl.textContent = proj.title;
-                    }
-                } catch (e) { }
-            })();
             allReports = [];
             renderReports();
 

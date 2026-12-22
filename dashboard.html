@@ -869,7 +869,7 @@
                                             #</th>
                                         <th
                                             style="width: 25%; text-align: left; padding: 12px 14px; font-weight: 600; font-size: 13px; color: #64748b;">
-                                            Name *</th>
+                                            Team Member *</th>
                                         <th
                                             style="width: 22%; text-align: left; padding: 12px 14px; font-weight: 600; font-size: 13px; color: #64748b;">
                                             Role</th>
@@ -889,27 +889,23 @@
                                             <span class="member-no">1</span>
                                         </td>
                                         <td style="padding: 10px 12px;"><input type="text" class="member-name"
-                                                oninput="handleDashboardMemberNameInput(this)" placeholder="Full name"
-                                                autocomplete="new-password" name="team-member-name-field"
+                                                oninput="handleDashboardMemberNameInput(this)"
+                                                placeholder="Full name"
+                                                autocomplete="off" name="team-member-name-field"
                                                 style="width: 100%; padding: 8px 12px; font-size: 13.5px; border: 1px solid #e2e8f0; border-radius: 8px; box-sizing: border-box; background: #ffffff;">
                                         </td>
                                         <td style="padding: 10px 12px;">
-                                            <select class="member-role" name="team-member-role-field"
+                                            <input type="text" class="member-role" name="team-member-role-field"
+                                                placeholder="Role"
                                                 style="width: 100%; padding: 8px 12px; font-size: 13.5px; border: 1px solid #e2e8f0; border-radius: 8px; box-sizing: border-box; background: #ffffff;">
-                                                <option value="">-- Select Role --</option>
-                                                <option value="Member">Member</option>
-                                                <option value="Contractor">Contractor</option>
-                                                <option value="Sub-contractor/Supplier/Vendor">Sub-contractor / Supplier
-                                                    / Vendor</option>
-                                            </select>
                                         </td>
                                         <td style="padding: 10px 12px;"><input type="email" class="member-email"
-                                                placeholder="name@email.com" autocomplete="new-password"
+                                                placeholder="name@email.com"
                                                 name="team-member-email-field"
                                                 style="width: 100%; padding: 8px 12px; font-size: 13.5px; border: 1px solid #e2e8f0; border-radius: 8px; box-sizing: border-box; background: #ffffff;">
                                         </td>
                                         <td style="padding: 10px 12px;"><input type="tel" class="member-phone"
-                                                placeholder="+673 ..." autocomplete="off" name="team-member-phone-field"
+                                                placeholder="+673 ..." name="team-member-phone-field"
                                                 style="width: 100%; padding: 8px 12px; font-size: 13.5px; border: 1px solid #e2e8f0; border-radius: 8px; box-sizing: border-box; background: #ffffff;">
                                         </td>
                                         <td style="text-align: center; padding: 10px 12px;">
@@ -928,7 +924,6 @@
                                 </tbody>
                             </table>
                         </div>
-                        <!-- No suggestion dropdown: plain free-text input (browser autofill suppressed via autocomplete attrs) -->
                         <button type="button" class="btn-add-member" id="btn-add-member" onclick="addMemberRow()">
                             <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
@@ -967,105 +962,65 @@
         }
 
         async function loadDashboardExistingMembers() {
-            if (!window.db) return;
-            try {
-                const map = new Map();
+            if (!window.db) throw new Error('Database connection is unavailable.');
+            const { data, error } = await window.db
+                .from('team_members')
+                .select('name, email, role, phone');
+            if (error) throw error;
 
-                // Source 1: team_members table (explicitly assigned members)
-                const { data: tmData } = await window.db.from('team_members').select('name, email, role, phone');
-                if (tmData && tmData.length) {
-                    tmData.forEach(m => {
-                        const name = (m.name || '').trim();
-                        if (name && !map.has(name.toLowerCase())) {
-                            map.set(name.toLowerCase(), {
-                                name: name,
-                                email: (m.email || '').trim(),
-                                role: (m.role || '').trim(),
-                                phone: (m.phone || '').trim()
-                            });
-                        } else if (name) {
-                            const ex = map.get(name.toLowerCase());
-                            if (!ex.phone && m.phone) ex.phone = m.phone.trim();
-                            if (!ex.role && m.role) ex.role = m.role.trim();
-                            if (!ex.email && m.email) ex.email = m.email.trim();
-                        }
-                    });
+            const membersByIdentity = new Map();
+            (data || []).forEach(record => {
+                const name = (record.name || '').trim();
+                if (!name) return;
+                const member = {
+                    name,
+                    email: (record.email || '').trim(),
+                    role: (record.role || '').trim(),
+                    phone: (record.phone || '').trim()
+                };
+                const identity = member.email
+                    ? `email:${member.email.toLowerCase()}`
+                    : `name:${name.toLowerCase()}|phone:${member.phone.toLowerCase()}`;
+                const existing = membersByIdentity.get(identity);
+                if (!existing) {
+                    membersByIdentity.set(identity, { ...member, key: identity });
+                } else {
+                    if (!existing.email && member.email) existing.email = member.email;
+                    if (!existing.role && member.role) existing.role = member.role;
+                    if (!existing.phone && member.phone) existing.phone = member.phone;
                 }
+            });
 
-                // Source 2: projects.team_members JSON (members added in Create Project form)
-                const { data: projData } = await window.db.from('projects').select('team_members');
-                if (projData && projData.length) {
-                    projData.forEach(proj => {
-                        if (!Array.isArray(proj.team_members)) return;
-                        proj.team_members.forEach(entry => {
-                            const m = parseProjMemberEntry(entry);
-                            if (!m || !m.name) return;
-                            const name = m.name.trim();
-                            if (!name) return;
-                            const key = name.toLowerCase();
-                            if (!map.has(key)) {
-                                map.set(key, {
-                                    name: name,
-                                    email: (m.email || '').trim(),
-                                    role: (m.role || '').trim(),
-                                    phone: (m.phone || '').trim()
-                                });
-                            } else {
-                                const ex = map.get(key);
-                                if (!ex.phone && m.phone) ex.phone = m.phone.trim();
-                                if (!ex.role && m.role) ex.role = m.role.trim();
-                                if (!ex.email && m.email) ex.email = m.email.trim();
-                            }
-                        });
-                    });
-                }
-
-                dashboardExistingMembers = Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
-                // (The custom suggestion dropdown reads dashboardExistingMembers directly.)
-            } catch (e) {
-                console.warn('Could not load existing team members:', e);
-            }
+            dashboardExistingMembers = Array.from(membersByIdentity.values())
+                .sort((a, b) => a.name.localeCompare(b.name));
+            return dashboardExistingMembers;
         }
         window.loadDashboardExistingMembers = loadDashboardExistingMembers;
 
-        function handleDashboardMemberNameInput(inp) {
-            if (!inp) return;
-            const val = (inp.value || '').trim().toLowerCase();
-            if (!val) return;
-            const match = dashboardExistingMembers.find(m => m.name.toLowerCase() === val);
-            if (match) {
-                const tr = inp.closest('tr');
-                if (tr) {
-                    const roleInp = tr.querySelector('.member-role');
-                    const emailInp = tr.querySelector('.member-email');
-                    const phoneInp = tr.querySelector('.member-phone');
-                    if (roleInp && match.role && !roleInp.value) {
-                        const rawRole = match.role;
-                        const hasOpt = Array.from(roleInp.options || []).some(opt => opt.value === rawRole);
-                        if (hasOpt) {
-                            roleInp.value = rawRole;
-                        } else {
-                            const r = rawRole.toLowerCase();
-                            if (r.includes('sub') || r.includes('vendor') || r.includes('supplier')) {
-                                roleInp.value = 'Sub-contractor/Supplier/Vendor';
-                            } else if (r.includes('contractor')) {
-                                roleInp.value = 'Contractor';
-                            } else {
-                                roleInp.value = 'Member';
-                            }
-                        }
-                    }
-                    if (emailInp && match.email && !emailInp.value) emailInp.value = match.email;
-                    if (phoneInp && match.phone && !phoneInp.value) phoneInp.value = match.phone;
-                }
+        function updateDashboardMemberRow(input, member) {
+            const row = input && input.closest('tr');
+            if (!row) return;
+            row.querySelector('.member-role').value = member ? member.role : '';
+            row.querySelector('.member-email').value = member ? member.email : '';
+            row.querySelector('.member-phone').value = member ? member.phone : '';
+        }
+
+        function handleDashboardMemberNameInput(input) {
+            if (!input) return;
+            const enteredName = input.value.trim().toLowerCase();
+            const matches = enteredName
+                ? dashboardExistingMembers.filter(member => member.name.toLowerCase() === enteredName)
+                : [];
+            const member = matches.length === 1 ? matches[0] : null;
+            if (member) {
+                input.dataset.autofilledMemberKey = member.key;
+                updateDashboardMemberRow(input, member);
+            } else if (input.dataset.autofilledMemberKey) {
+                delete input.dataset.autofilledMemberKey;
+                updateDashboardMemberRow(input, null);
             }
         }
         window.handleDashboardMemberNameInput = handleDashboardMemberNameInput;
-
-        // Member name fields are plain free-text inputs: no suggestion dropdown,
-        // no datalist. Browser autofill is suppressed via autocomplete="new-password"
-        // and neutral field names. Typing an exact existing member's name still
-        // auto-fills role/email/phone via handleDashboardMemberNameInput().
 
         function renumberMembers() {
             const rows = document.querySelectorAll('#members-tbody .member-row');
@@ -1086,7 +1041,7 @@
             span.textContent = index;
             tdNum.appendChild(span);
 
-            // Name cell — free text input with autocomplete (datalist options only, no browser autofill)
+            // Known names auto-fill from team_members; new people can be entered directly.
             var tdName = document.createElement('td');
             tdName.style.cssText = 'padding:10px 12px;';
             var inpName = document.createElement('input');
@@ -1094,23 +1049,22 @@
             inpName.className = 'member-name';
             inpName.placeholder = 'Full name';
             inpName.style.cssText = inputStyle;
-            inpName.setAttribute('autocomplete', 'new-password');
             inpName.setAttribute('name', 'team-member-name-field');
-            inpName.oninput = function () { handleDashboardMemberNameInput(this); };
+            inpName.setAttribute('autocomplete', 'off');
+            inpName.oninput = function () {
+                handleDashboardMemberNameInput(this);
+            };
             tdName.appendChild(inpName);
 
             // Role cell
             var tdRole = document.createElement('td');
             tdRole.style.cssText = 'padding:10px 12px;';
-            var inpRole = document.createElement('select');
+            var inpRole = document.createElement('input');
+            inpRole.type = 'text';
             inpRole.className = 'member-role';
             inpRole.style.cssText = inputStyle;
             inpRole.setAttribute('name', 'team-member-role-field');
-            [['', '-- Select Role --'], ['Member', 'Member'], ['Contractor', 'Contractor'], ['Sub-contractor/Supplier/Vendor', 'Sub-contractor / Supplier / Vendor']].forEach(function (o) {
-                var opt = document.createElement('option');
-                opt.value = o[0]; opt.textContent = o[1];
-                inpRole.appendChild(opt);
-            });
+            inpRole.placeholder = 'Role';
             tdRole.appendChild(inpRole);
 
             // Email cell
@@ -1119,7 +1073,6 @@
             var inpEmail = document.createElement('input');
             inpEmail.type = 'email'; inpEmail.className = 'member-email';
             inpEmail.placeholder = 'name@email.com'; inpEmail.style.cssText = inputStyle;
-            inpEmail.setAttribute('autocomplete', 'new-password');
             inpEmail.setAttribute('name', 'team-member-email-field');
             tdEmail.appendChild(inpEmail);
 
@@ -1129,7 +1082,6 @@
             var inpPhone = document.createElement('input');
             inpPhone.type = 'tel'; inpPhone.className = 'member-phone';
             inpPhone.placeholder = '+673 ...'; inpPhone.style.cssText = inputStyle;
-            inpPhone.setAttribute('autocomplete', 'off');
             inpPhone.setAttribute('name', 'team-member-phone-field');
             tdPhone.appendChild(inpPhone);
 
@@ -1244,53 +1196,56 @@
             }
             // Use the global Supabase client from auth-guard.js
             let db = window.db || null;
+            const useSqliteApi = Boolean(window.__PROJECT_HUB_CONFIG__ && window.__PROJECT_HUB_CONFIG__.useSqlite);
 
-            // Helper: Sync project table members directly into team_members table
-            // Defined early to guarantee it is in scope when submit handler fires
-            async function syncTeamMembersTable(targetProjectId, memberList, currentUserId, isEdit) {
-                if (!targetProjectId || !Array.isArray(memberList) || !db) return;
-                try {
-                    const { data: existingRows, error: fetchErr } = await db
-                        .from('team_members').select('*').eq('project_id', targetProjectId);
-                    if (fetchErr) console.warn('Could not query team_members for sync:', fetchErr);
-                    const existingList = Array.isArray(existingRows) ? existingRows : [];
-                    const existingByName = new Map();
-                    existingList.forEach(item => {
-                        const k = (item.name || '').trim().toLowerCase();
-                        if (k) existingByName.set(k, item);
-                    });
-                    if (isEdit && existingList.length > 0) {
-                        const currentNames = new Set(memberList.map(m => (m.name || '').trim().toLowerCase()).filter(Boolean));
-                        const toDeleteIds = existingList
-                            .filter(item => !currentNames.has((item.name || '').trim().toLowerCase()))
-                            .map(item => item.team_member_id).filter(Boolean);
-                        if (toDeleteIds.length > 0) {
-                            const { error: delErr } = await db.from('team_members').delete().in('team_member_id', toDeleteIds);
-                            if (delErr) console.warn('Could not delete removed team_members:', delErr);
-                        }
+            // Fallback for direct Supabase mode; SQLite saves synchronize members transactionally.
+            async function syncTeamMembersTable(targetProjectId, memberList, isEdit) {
+                if (!targetProjectId || !Array.isArray(memberList) || !db) {
+                    throw new Error('Could not prepare team-member assignments for this project.');
+                }
+                const { data: existingRows, error: fetchErr } = await db
+                    .from('team_members').select('*').eq('project_id', targetProjectId);
+                if (fetchErr) throw fetchErr;
+
+                const memberIdentity = member => {
+                    const email = (member.email || '').trim().toLowerCase();
+                    if (email) return `email:${email}`;
+                    const name = (member.name || '').trim().toLowerCase();
+                    const phone = (member.phone || '').trim().toLowerCase();
+                    return `name:${name}|phone:${phone}`;
+                };
+                const existingList = Array.isArray(existingRows) ? existingRows : [];
+                const existingByIdentity = new Map();
+                existingList.forEach(item => {
+                    const key = memberIdentity(item);
+                    if (key !== 'name:|phone:') existingByIdentity.set(key, item);
+                });
+                if (isEdit && existingList.length > 0) {
+                    const currentIdentities = new Set(memberList.map(memberIdentity));
+                    const toDeleteIds = existingList
+                        .filter(item => !currentIdentities.has(memberIdentity(item)))
+                        .map(item => item.team_member_id).filter(Boolean);
+                    if (toDeleteIds.length > 0) {
+                        const { error: delErr } = await db.from('team_members')
+                            .delete().in('team_member_id', toDeleteIds);
+                        if (delErr) throw delErr;
                     }
-                    for (const m of memberList) {
-                        const name = (m.name || '').trim();
-                        if (!name) continue;
-                        const existing = existingByName.get(name.toLowerCase());
-                        const payload = {
-                            project_id: targetProjectId,
-                            name: name,
-                            role: m.role ? m.role.trim() : null,
-                            email: m.email ? m.email.trim() : null,
-                            phone: m.phone ? m.phone.trim() : null
-                        };
-                        if (existing && existing.team_member_id) {
-                            const { error: updateErr } = await db.from('team_members').update(payload).eq('team_member_id', existing.team_member_id);
-                            if (updateErr) console.warn('Could not update team_member:', updateErr);
-                        } else {
-                            if (currentUserId) payload.user_id = currentUserId;
-                            const { error: insertErr } = await db.from('team_members').insert([payload]);
-                            if (insertErr) console.warn('Could not insert team_member:', insertErr);
-                        }
-                    }
-                } catch (err) {
-                    console.error('Failed to sync team_members table:', err);
+                }
+                for (const member of memberList) {
+                    const identity = memberIdentity(member);
+                    const existing = existingByIdentity.get(identity);
+                    const payload = {
+                        project_id: targetProjectId,
+                        name: member.name,
+                        role: member.role || null,
+                        email: member.email || null,
+                        phone: member.phone || null
+                    };
+                    const result = existing && existing.team_member_id
+                        ? await db.from('team_members').update(payload)
+                            .eq('team_member_id', existing.team_member_id)
+                        : await db.from('team_members').insert([payload]);
+                    if (result.error) throw result.error;
                 }
             }
 
@@ -1320,7 +1275,18 @@
                 if (submitBtn) submitBtn.textContent = 'Create Project';
             };
 
-            function openEditProjectModal(project) {
+            async function openEditProjectModal(project) {
+                if (!isCurrentUserPM()) {
+                    alert('Only Project Managers can edit projects.');
+                    return;
+                }
+                try {
+                    await loadDashboardExistingMembers();
+                } catch (error) {
+                    console.error('Could not load Team Members:', error);
+                    alert('Could not load Team Members. Please try again before editing this project.');
+                    return;
+                }
                 editingProjectId = project.id || project.project_id;
                 const titleEl = projectModal.querySelector('.modal-header h3');
                 if (titleEl) titleEl.textContent = 'Edit Project';
@@ -1353,25 +1319,30 @@
                             const phoneInp = tr.querySelector('.member-phone');
                             const parsed = parseProjMemberEntry(m);
                             if (parsed && typeof parsed === 'object') {
-                                if (nameInp) nameInp.value = parsed.name || '';
-                                if (roleInp && parsed.role) {
-                                    const rawRole = parsed.role;
-                                    const hasOpt = Array.from(roleInp.options || []).some(opt => opt.value === rawRole);
-                                    if (hasOpt) {
-                                        roleInp.value = rawRole;
-                                    } else {
-                                        const r = rawRole.toLowerCase();
-                                        if (r.includes('sub') || r.includes('vendor') || r.includes('supplier')) {
-                                            roleInp.value = 'Sub-contractor/Supplier/Vendor';
-                                        } else if (r.includes('contractor')) {
-                                            roleInp.value = 'Contractor';
-                                        } else {
-                                            roleInp.value = 'Member';
-                                        }
-                                    }
+                                const email = (parsed.email || '').trim().toLowerCase();
+                                let candidate = email
+                                    ? dashboardExistingMembers.find(member => member.email.toLowerCase() === email)
+                                    : null;
+                                if (!candidate) {
+                                    const matchingNames = dashboardExistingMembers.filter(member =>
+                                        member.name.toLowerCase() === (parsed.name || '').trim().toLowerCase());
+                                    if (matchingNames.length === 1) candidate = matchingNames[0];
                                 }
-                                if (emailInp) emailInp.value = parsed.email || '';
-                                if (phoneInp) phoneInp.value = parsed.phone || '';
+                                if (candidate && nameInp) {
+                                    nameInp.value = candidate.name;
+                                    nameInp.dataset.autofilledMemberKey = candidate.key;
+                                    updateDashboardMemberRow(nameInp, candidate);
+                                } else if (nameInp && parsed.name) {
+                                    const missing = document.createElement('option');
+                                    missing.value = `missing:${idx}`;
+                                    missing.textContent = `Not in Team Members table: ${parsed.name}`;
+                                    missing.disabled = true;
+                                    nameInp.appendChild(missing);
+                                    nameInp.value = missing.value;
+                                    if (roleInp) roleInp.value = parsed.role || '';
+                                    if (emailInp) emailInp.value = parsed.email || '';
+                                    if (phoneInp) phoneInp.value = parsed.phone || '';
+                                }
                             }
                             tbody.appendChild(tr);
                         });
@@ -1380,7 +1351,6 @@
                     }
                 }
 
-                loadDashboardExistingMembers();
                 projectModal.classList.add('active');
                 const modalBody = document.querySelector('.modal-body');
                 if (modalBody) modalBody.scrollTop = 0;
@@ -1389,9 +1359,16 @@
             }
 
             if (openModalBtn) {
-                openModalBtn.addEventListener('click', () => {
+                openModalBtn.addEventListener('click', async () => {
                     if (!isCurrentUserPM()) {
                         alert('Only Project Managers can create projects.');
+                        return;
+                    }
+                    try {
+                        await loadDashboardExistingMembers();
+                    } catch (error) {
+                        console.error('Could not load Team Members:', error);
+                        alert('Could not load Team Members. Please try again before creating a project.');
                         return;
                     }
                     editingProjectId = null;
@@ -1459,7 +1436,10 @@
             let projects = [];
             let currentUserId = null;
             let assignedProjectIds = new Set();
-            let currentUserEmail = (sessionStorage.getItem('cached_user_email') || localStorage.getItem('cached_user_email') || '').trim().toLowerCase();
+
+            window.addEventListener('userroleresolved', () => {
+                renderProjects();
+            });
 
             // Seed assignedProjectIds from cached active project if present
             try {
@@ -1472,7 +1452,7 @@
                 if (typeof window.isProjectManager === 'function') {
                     if (window.isProjectManager()) return true;
                 }
-                const role = window.__userRole || sessionStorage.getItem('cached_user_role') || localStorage.getItem('cached_user_role');
+                const role = String(window.__userRole || sessionStorage.getItem('cached_user_role') || localStorage.getItem('cached_user_role') || '').toUpperCase();
                 return role === 'PROJECT_MANAGER' || role === 'ADMIN';
             }
 
@@ -1481,16 +1461,6 @@
                 if (!project) return false;
                 const pid = Number(project.id || project.project_id);
                 if (Number.isSafeInteger(pid) && assignedProjectIds.has(pid)) return true;
-                if (currentUserId && project.owner_user_id && String(project.owner_user_id) === String(currentUserId)) return true;
-                if (currentUserEmail && Array.isArray(project.team_members)) {
-                    const match = project.team_members.some(m => {
-                        if (!m) return false;
-                        if (typeof m === 'string' && m.toLowerCase().includes(currentUserEmail)) return true;
-                        if (m.email && String(m.email).trim().toLowerCase() === currentUserEmail) return true;
-                        return false;
-                    });
-                    if (match) return true;
-                }
                 return false;
             }
 
@@ -1556,6 +1526,43 @@
                 return Math.min(100, Math.max(0, Number(project.progress) || 0));
             }
 
+            async function shareProjectWithManager(project) {
+                if (!db || !currentUserId) {
+                    alert('Could not confirm your account. Please sign in again.');
+                    return;
+                }
+
+                const managerEmail = window.prompt('Enter the Project Manager account email:');
+                if (!managerEmail || !managerEmail.trim()) return;
+
+                try {
+                    const normalizedEmail = managerEmail.trim().toLowerCase();
+                    const { data: manager, error: profileError } = await db.from('profiles')
+                        .select('user_id, email, full_name, role')
+                        .eq('email', normalizedEmail)
+                        .maybeSingle();
+                    if (profileError) throw profileError;
+                    if (!manager || !manager.user_id) {
+                        throw new Error('No account was found for that email.');
+                    }
+                    if (String(manager.role || '').toUpperCase() !== 'PROJECT_MANAGER') {
+                        throw new Error('That account is not a Project Manager.');
+                    }
+
+                    const { error: shareError } = await db.from('project_shares').upsert({
+                        project_id: project.project_id || project.id,
+                        user_id: manager.user_id,
+                        shared_by: currentUserId
+                    });
+                    if (shareError) throw shareError;
+
+                    alert(`Shared "${project.title || 'Project'}" with ${manager.full_name || manager.email}.`);
+                } catch (error) {
+                    console.error('Share project error:', error);
+                    alert('Could not share this project: ' + (error.message || error));
+                }
+            }
+
             function renderProjects() {
                 const currentProjects = getProjects();
                 const isPM = isCurrentUserPM();
@@ -1609,7 +1616,11 @@
                             <button class="btn-delete-card" style="background:transparent;border:none;color:#ef4444;cursor:pointer;padding:4px;display:inline-flex;align-items:center;justify-content:center;" title="Delete project">
                                 <svg width="16" height="16" fill="none" stroke="#ef4444" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                             </button>
-                        ` : '';
+                        ` : `
+                            <button class="btn-share-card" type="button" style="border:1px solid var(--primary);border-radius:6px;background:#fff;color:var(--primary);cursor:pointer;padding:5px 9px;font-size:12px;font-weight:600;" title="Share with a Project Manager">
+                                Share
+                            </button>
+                        `;
 
                         card.innerHTML = `
                             <div>
@@ -1676,6 +1687,14 @@
                             });
                         }
 
+                        const shareBtn = card.querySelector('.btn-share-card');
+                        if (shareBtn) {
+                            shareBtn.addEventListener('click', (e) => {
+                                e.stopPropagation();
+                                shareProjectWithManager(project);
+                            });
+                        }
+
                         projectsContainer.appendChild(card);
                     } catch (cardErr) {
                         console.error('Card render error:', cardErr, project);
@@ -1701,19 +1720,9 @@
                 }[tag] || tag));
             }
 
-            // 1. Instant cache load (never shows a blank dashboard if data was cached)
-            try {
-                const cachedProjects = localStorage.getItem('cached_projects_list');
-                if (cachedProjects) {
-                    const parsed = JSON.parse(cachedProjects);
-                    if (Array.isArray(parsed) && parsed.length > 0) {
-                        projects = parsed.map(normalizeProject);
-                        renderProjects();
-                    }
-                }
-            } catch (e) { }
+            localStorage.removeItem('cached_projects_list');
 
-            // 2. Fresh fetch from Supabase
+            // Fetch only projects authorized for the current account.
             try {
                 if (!db) {
                     db = window.db || (window.supabase && window.supabase.createClient ? window.supabase.createClient(
@@ -1724,42 +1733,25 @@
                 }
                 if (!db) throw new Error('Supabase client is not available.');
 
-                const { data: authData } = await db.auth.getUser();
-                if (authData && authData.user) {
-                    currentUserId = authData.user.id;
-                    if (!currentUserEmail && authData.user.email) {
-                        currentUserEmail = authData.user.email.trim().toLowerCase();
-                    }
-                }
-
-                // If user is a team member, query their assigned projects from team_members table
-                if (!isCurrentUserPM()) {
-                    try {
-                        if (currentUserId) {
-                            const { data: uidRows } = await db.from('team_members').select('project_id').eq('user_id', currentUserId);
-                            (uidRows || []).forEach(r => { if (r.project_id) assignedProjectIds.add(Number(r.project_id)); });
-                        }
-                        if (currentUserEmail) {
-                            const { data: emailRows } = await db.from('team_members').select('project_id').ilike('email', currentUserEmail);
-                            (emailRows || []).forEach(r => { if (r.project_id) assignedProjectIds.add(Number(r.project_id)); });
-                        }
-                    } catch (mErr) {
-                        console.warn('[Dashboard] Could not query assigned team_members:', mErr);
-                    }
-                }
+                const { data: verifiedUser, error: meError } = await window.getApiMe(db);
+                if (meError) throw new Error(meError.message || 'Could not verify the current user.');
+                currentUserId = verifiedUser.id;
 
                 const { data, error } = await db.from('projects').select('*')
                     .order('project_id', { ascending: true });
                 if (error) throw error;
                 projects = (data || []).map(normalizeProject);
-                try {
-                    localStorage.setItem('cached_projects_list', JSON.stringify(data || []));
-                } catch (e) { }
+                if (!isCurrentUserPM()) {
+                    projects.forEach(project => {
+                        const projectId = Number(project.project_id);
+                        if (Number.isSafeInteger(projectId) && projectId > 0) assignedProjectIds.add(projectId);
+                    });
+                }
             } catch (err) {
                 console.error('Load projects error:', err);
                 // If we already rendered from cache, keep the cached view instead of clearing
                 if (!projects || projects.length === 0) {
-                    projectsContainer.innerHTML = `<p class="empty-projects" style="grid-column: 1 / -1; padding: 20px; color: var(--text-muted);">Projects could not be loaded from Supabase: ${escapeHtml(err.message || 'Unknown error')}</p>`;
+                    projectsContainer.innerHTML = `<p class="empty-projects" style="grid-column: 1 / -1; padding: 20px; color: var(--text-muted);">Projects could not be loaded: ${escapeHtml(err.message || 'Unknown error')}</p>`;
                 }
                 if (typeof window.revealPage === 'function') window.revealPage();
                 return;
@@ -1770,6 +1762,11 @@
             // Handle Add Project submit
             projectForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
+                if (!isCurrentUserPM()) {
+                    alert('Only Project Managers can create or edit projects.');
+                    closeModal();
+                    return;
+                }
                 const name = document.getElementById('project-name').value.trim();
                 const desc = document.getElementById('project-desc').value.trim();
                 const status = document.getElementById('project-status').value;
@@ -1783,27 +1780,44 @@
                 const contractDate = document.getElementById('project-contract-date').value.trim() || null;
                 const duration = parseInt(document.getElementById('project-duration').value, 10) || null;
                 const memberRows = [...document.querySelectorAll('#members-tbody .member-row')];
+                const memberList = [];
+                const memberIdentityKeys = new Set();
                 for (let i = 0; i < memberRows.length; i++) {
                     const row = memberRows[i];
-                    const mName = row.querySelector('.member-name')?.value.trim() || '';
-                    const mRole = row.querySelector('.member-role')?.value.trim() || '';
-                    const mEmail = row.querySelector('.member-email')?.value.trim() || '';
-                    const mPhone = row.querySelector('.member-phone')?.value.trim() || '';
-                    if (!mName && (mRole || mEmail || mPhone)) {
-                        alert(`Please enter a Name for team member #${i + 1}, or remove the row.`);
-                        row.querySelector('.member-name')?.focus();
+                    const input = row.querySelector('.member-name');
+                    const enteredName = input?.value.trim() || '';
+                    const role = row.querySelector('.member-role')?.value.trim() || '';
+                    const email = row.querySelector('.member-email')?.value.trim() || '';
+                    const phone = row.querySelector('.member-phone')?.value.trim() || '';
+                    if (!enteredName) {
+                        if (role || email || phone) {
+                            alert(`Please enter a Name for team member #${i + 1}, or remove the row.`);
+                            input?.focus();
+                            return;
+                        }
+                        continue;
+                    }
+
+                    const matchingRosterMembers = dashboardExistingMembers.filter(item =>
+                        item.name.toLowerCase() === enteredName.toLowerCase());
+                    const rosterMember = matchingRosterMembers.length === 1 ? matchingRosterMembers[0] : null;
+                    const member = {
+                        name: rosterMember ? rosterMember.name : enteredName,
+                        role: role || (rosterMember && rosterMember.role) || '',
+                        email: email || (rosterMember && rosterMember.email) || '',
+                        phone: phone || (rosterMember && rosterMember.phone) || ''
+                    };
+                    const identity = member.email
+                        ? `email:${member.email.toLowerCase()}`
+                        : `name:${member.name.toLowerCase()}|phone:${member.phone.toLowerCase()}`;
+                    if (memberIdentityKeys.has(identity)) {
+                        alert(`${member.name} is listed more than once. Keep only one entry for each person.`);
+                        input?.focus();
                         return;
                     }
+                    memberIdentityKeys.add(identity);
+                    memberList.push(member);
                 }
-
-                const memberList = memberRows.map(row => {
-                    return {
-                        name: row.querySelector('.member-name')?.value.trim() || '',
-                        role: row.querySelector('.member-role')?.value.trim() || '',
-                        email: row.querySelector('.member-email')?.value.trim() || '',
-                        phone: row.querySelector('.member-phone')?.value.trim() || ''
-                    };
-                }).filter(m => m.name);
 
                 const memberPayload = memberList.map(m => {
                     if (m.role || m.email || m.phone) {
@@ -1839,6 +1853,7 @@
                 }
 
                 if (editingProjectId) {
+                    let projectUpdated = false;
                     try {
                         const { data, error } = await db.from('projects').update({
                             project_name: name,
@@ -1856,9 +1871,11 @@
                             team_members: memberPayload.length ? memberPayload : null
                         }).eq('project_id', editingProjectId).select().single();
                         if (error) throw error;
+                        projectUpdated = true;
 
-                        await syncTeamMembersTable(editingProjectId, memberList, currentUserId, true);
-
+                        if (!useSqliteApi) {
+                            await syncTeamMembersTable(editingProjectId, memberList, true);
+                        }
 
                         const updatedNorm = normalizeProject(data);
                         const idx = projects.findIndex(p => p.id === editingProjectId);
@@ -1879,7 +1896,9 @@
                         closeModal();
                     } catch (err) {
                         console.error('Update project error:', err);
-                        alert('Project was not updated in Supabase: ' + (err.message || err));
+                        alert(projectUpdated && !useSqliteApi
+                            ? 'Project changes were saved, but Team Member assignments could not be updated: ' + (err.message || err)
+                            : 'Project and Team Member changes were not saved: ' + (err.message || err));
                     }
                     return;
                 }
@@ -1903,11 +1922,19 @@
                     }]).select().single();
                     if (error) throw error;
 
-                    const newProjectId = data.project_id || data.id;
-                    await syncTeamMembersTable(newProjectId, memberList, currentUserId, false);
-
-                    // NOTE: team_members table is only populated via the "+ Assign Member" flow on team-members.html
-                    // Members entered here are stored in projects.team_members (JSON) for display only.
+                    if (!useSqliteApi) {
+                        const newProjectId = data.project_id || data.id;
+                        try {
+                            await syncTeamMembersTable(newProjectId, memberList, false);
+                        } catch (assignmentError) {
+                            console.error('Project created, but Team Member assignment failed:', assignmentError);
+                            projects.unshift(normalizeProject(data));
+                            renderProjects();
+                            closeModal();
+                            alert(`Project was created, but Team Member assignments could not be saved: ${assignmentError.message || assignmentError}`);
+                            return;
+                        }
+                    }
 
                     projects.unshift(normalizeProject(data));
                     renderProjects();

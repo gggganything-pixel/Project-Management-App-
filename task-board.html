@@ -720,13 +720,13 @@
                 </svg>
                 Dashboard
             </a>
-            <div class="sidebar-brand" id="sidebar-project-title">
+            <div class="sidebar-brand">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <rect width="18" height="18" x="3" y="3" rx="2" />
                     <path d="M9 3v18" />
                     <path d="M15 3v18" />
                 </svg>
-                Project Hub
+                Project Manager
             </div>
             <ul class="nav-list">
                 <li class="nav-item">
@@ -917,28 +917,7 @@
             const { data, error } = await db.auth.getUser();
             if (error) throw error;
             if (!data.user) throw new Error('Sign in before continuing.');
-            let project = JSON.parse(localStorage.getItem('active_project') || 'null');
-            let projectId = Number(project && (project.project_id || project.id));
-            if (!Number.isSafeInteger(projectId) || projectId < 1) {
-                const { data: projData, error: projErr } = await db.from('projects').select('*').order('project_id', { ascending: true }).limit(1).maybeSingle();
-                if (projErr) throw projErr;
-                if (projData) {
-                    const norm = {
-                        id: projData.project_id,
-                        project_id: projData.project_id,
-                        title: projData.project_name || 'Project',
-                        description: projData.description || '',
-                        status: projData.status || 'Planning',
-                        progress: Number(projData.progress) || 0
-                    };
-                    localStorage.setItem('active_project', JSON.stringify(norm));
-                    projectId = projData.project_id;
-                    const brandEl = document.getElementById('sidebar-project-title');
-                    if (brandEl && norm.title) brandEl.textContent = norm.title;
-                } else {
-                    throw new Error('No shared projects found. Please create a project first from the dashboard.');
-                }
-            }
+            const { projectId } = await window.resolveActiveProjectContext(db);
             return { db, userId: data.user.id, projectId };
         }
 

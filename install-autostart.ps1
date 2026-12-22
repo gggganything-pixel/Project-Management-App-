@@ -5,7 +5,7 @@ $vbs       = Join-Path $dir 'server-hidden.vbs'
 $taskName  = 'ProjectHubServer'
 $startup   = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Startup'
 $lnkPath   = Join-Path $startup 'Project Hub.lnk'
-$targetIp  = '172.16.9.102'
+$targetIp  = '172.16.9.103'
 $port      = 3000
 
 Write-Host ''

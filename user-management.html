@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Management - Project Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <script src="supabase.js"></script>
+    <script src="/api/public-config"></script>
+    <script src="config.js"></script>
+    <script src="auth-guard.js"></script>
+    <style>
+        :root {
+            --sidebar-bg: #0c2d48;
+            --sidebar-hover: #145da0;
+            --sidebar-active: #0e86d4;
+            --sidebar-text: #b1d4e0;
+            --bg: #f8fafc;
+            --surface: #ffffff;
+            --border: #e2e8f0;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --primary: #0b5d73;
+            --danger: #b91c1c;
+            --success: #15803d;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            background: var(--bg);
+            color: var(--text-main);
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        .sidebar {
+            width: 250px;
+            min-height: 100vh;
+            padding: 24px 18px;
+            flex-shrink: 0;
+            background: var(--sidebar-bg);
+            color: var(--sidebar-text);
+        }
+
+        .sidebar-brand {
+            margin: 10px 8px 26px;
+            color: #fff;
+            font-size: 17px;
+            font-weight: 800;
+        }
+
+        .back-projects-link {
+            display: inline-block;
+            margin: 0 8px 8px;
+            color: #93c5fd;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: .06em;
+            text-decoration: none;
+        }
+
+        .nav-list {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            list-style: none;
+        }
+
+        .nav-item a {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            padding: 10px 12px;
+            border-radius: 8px;
+            color: var(--sidebar-text);
+            font-size: 13px;
+            text-decoration: none;
+        }
+
+        .nav-item a:hover {
+            background: var(--sidebar-hover);
+            color: #fff;
+        }
+
+        .nav-item.active a {
+            background: var(--sidebar-active);
+            color: #fff;
+        }
+
+        .nav-item svg {
+            width: 18px;
+            height: 18px;
+            flex: 0 0 auto;
+        }
+
+        .main-content {
+            width: min(100%, 1100px);
+            margin: 0 auto;
+            padding: 42px 38px;
+        }
+
+        .page-header {
+            margin-bottom: 26px;
+        }
+
+        .page-header h1 {
+            font-size: clamp(24px, 3vw, 32px);
+            letter-spacing: -0.04em;
+        }
+
+        .page-header p,
+        .muted {
+            margin-top: 7px;
+            color: var(--text-muted);
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .card {
+            margin-bottom: 22px;
+            padding: 24px;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            background: var(--surface);
+            box-shadow: 0 1px 3px rgba(15, 23, 42, .04);
+        }
+
+        .card h2 {
+            margin-bottom: 8px;
+            font-size: 17px;
+        }
+
+        .lookup-form {
+            display: flex;
+            align-items: end;
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .field {
+            display: flex;
+            flex: 1;
+            flex-direction: column;
+            gap: 7px;
+        }
+
+        label {
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        input {
+            width: 100%;
+            min-height: 42px;
+            padding: 10px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            color: var(--text-main);
+            font: inherit;
+        }
+
+        input:focus {
+            outline: 3px solid rgba(14, 134, 212, .16);
+            border-color: var(--sidebar-active);
+        }
+
+        button {
+            min-height: 42px;
+            padding: 10px 16px;
+            border: 0;
+            border-radius: 8px;
+            background: var(--primary);
+            color: #fff;
+            font: inherit;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        button:hover:not(:disabled) {
+            background: #08495a;
+        }
+
+        button:disabled {
+            cursor: wait;
+            opacity: .6;
+        }
+
+        .feedback {
+            min-height: 22px;
+            margin-top: 14px;
+            color: var(--text-muted);
+            font-size: 13px;
+        }
+
+        .feedback.error {
+            color: var(--danger);
+        }
+
+        .feedback.success {
+            color: var(--success);
+        }
+
+        .account-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+            margin-top: 18px;
+            padding: 18px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: #f8fafc;
+        }
+
+        .account-name {
+            font-weight: 700;
+        }
+
+        .account-email {
+            margin-top: 4px;
+            color: var(--text-muted);
+            font-size: 13px;
+        }
+
+        .account-role {
+            margin-top: 9px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .audit-list {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .audit-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            gap: 10px 18px;
+            padding: 15px 0;
+            border-top: 1px solid var(--border);
+            font-size: 13px;
+        }
+
+        .audit-row:first-child {
+            margin-top: 8px;
+        }
+
+        .audit-detail {
+            color: var(--text-muted);
+            line-height: 1.6;
+        }
+
+        .audit-meta {
+            color: var(--text-muted);
+            font-size: 12px;
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .status {
+            display: inline-block;
+            margin-top: 6px;
+            padding: 3px 8px;
+            border-radius: 999px;
+            background: #e2e8f0;
+            color: #334155;
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: .04em;
+        }
+
+        .status.success {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .status.failed {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        @media (max-width: 760px) {
+            body {
+                display: block;
+            }
+
+            .sidebar {
+                width: 100%;
+                min-height: auto;
+                padding: 16px;
+            }
+
+            .sidebar-brand {
+                margin: 4px 8px 14px;
+            }
+
+            .nav-list {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+            }
+
+            .main-content {
+                padding: 28px 18px;
+            }
+
+            .lookup-form,
+            .account-card {
+                align-items: stretch;
+                flex-direction: column;
+            }
+
+            .audit-row {
+                grid-template-columns: 1fr;
+            }
+
+            .audit-meta {
+                text-align: left;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <aside class="sidebar">
+        <a href="dashboard.html" class="back-projects-link">&larr; ALL PROJECTS</a>
+        <div class="sidebar-brand">Project Manager</div>
+        <ul class="nav-list">
+            <li class="nav-item"><a href="project-dashboard.html"><svg aria-hidden="true"><path d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6z"></path></svg>Project Dashboard</a></li>
+            <li class="nav-item"><a href="project-details.html"><svg aria-hidden="true"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586l5.414 5.414V19a2 2 0 01-2 2z"></path></svg>Project Details</a></li>
+            <li class="nav-item"><a href="tasks.html"><svg aria-hidden="true"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2m-6 9 2 2 4-4"></path></svg>Tasks</a></li>
+            <li class="nav-item"><a href="task-board.html"><svg aria-hidden="true"><path d="M3 4h7v16H3zM14 4h7v7h-7zM14 14h7v6h-7z"></path></svg>Task Board</a></li>
+            <li class="nav-item"><a href="add-diary-entry.html"><svg aria-hidden="true"><path d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332 1.253 4.5 1.253"></path></svg>Diary</a></li>
+            <li class="nav-item"><a href="milestones.html"><svg aria-hidden="true"><path d="M3 21v-4m0 0V5a2 2 0 012-2h6l1 1h9l-3 6 3 6h-9l-1-1H5a2 2 0 00-2 2z"></path></svg>Milestones</a></li>
+            <li class="nav-item"><a href="timeline.html"><svg aria-hidden="true"><path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>Timeline</a></li>
+            <li class="nav-item"><a href="team-members.html"><svg aria-hidden="true"><path d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197"></path></svg>Team Members</a></li>
+            <li class="nav-item"><a href="issues.html"><svg aria-hidden="true"><path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>Issues</a></li>
+            <li class="nav-item"><a href="weekly-reports.html"><svg aria-hidden="true"><path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>Weekly Reports</a></li>
+            <li class="nav-item"><a href="Project-report.html"><svg aria-hidden="true"><path d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586l5.414 5.414V19a2 2 0 01-2 2z"></path></svg>Project Report</a></li>
+            <li class="nav-item"><a href="audit-log.html"><svg aria-hidden="true"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2m-6-2a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3"></path></svg>Audit Log</a></li>
+            <li class="nav-item"><a href="profile.html"><svg aria-hidden="true"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2m8-10a4 4 0 100-8 4 4 0 000 8z"></path></svg>Profile</a></li>
+        </ul>
+    </aside>
+
+    <main class="main-content">
+        <header class="page-header">
+            <h1>User Management</h1>
+            <p>Look up an existing account and promote an eligible team member to Project Manager.</p>
+        </header>
+
+        <p id="accessStatus" class="muted" role="status">Verifying access...</p>
+        <section id="accessDenied" class="card" hidden>
+            <h2>Project Manager or Admin access required</h2>
+            <p class="muted">This screen is available to Project Managers and administrators.</p>
+        </section>
+
+        <div id="adminPanel" hidden>
+            <section class="card" aria-labelledby="lookup-heading">
+                <h2 id="lookup-heading">Find an account</h2>
+                <p class="muted">Search by the exact email address associated with the existing account.</p>
+                <form id="lookupForm" class="lookup-form">
+                    <div class="field">
+                        <label for="accountEmail">Account email</label>
+                        <input id="accountEmail" type="email" autocomplete="email" maxlength="254" required>
+                    </div>
+                    <button id="lookupButton" type="submit">Look up account</button>
+                </form>
+                <p id="lookupFeedback" class="feedback" aria-live="polite"></p>
+                <section id="accountCard" class="account-card" aria-live="polite" hidden>
+                    <div>
+                        <div id="accountName" class="account-name"></div>
+                        <div id="accountEmailResult" class="account-email"></div>
+                        <div id="accountRole" class="account-role"></div>
+                    </div>
+                    <button id="promoteButton" type="button" hidden>Promote to Project Manager</button>
+                </section>
+            </section>
+
+            <section class="card" aria-labelledby="audit-heading">
+                <h2 id="audit-heading">Role-change history</h2>
+                <p class="muted">Recent role changes initiated through this screen, including failed attempts.</p>
+                <p id="auditFeedback" class="feedback" aria-live="polite"></p>
+                <div id="auditList" class="audit-list"></div>
+            </section>
+        </div>
+    </main>
+
+    <script>
+        (function () {
+            var adminPanel = document.getElementById('adminPanel');
+            var accessStatus = document.getElementById('accessStatus');
+            var accessDenied = document.getElementById('accessDenied');
+            var lookupForm = document.getElementById('lookupForm');
+            var lookupButton = document.getElementById('lookupButton');
+            var lookupFeedback = document.getElementById('lookupFeedback');
+            var accountCard = document.getElementById('accountCard');
+            var promoteButton = document.getElementById('promoteButton');
+            var auditList = document.getElementById('auditList');
+            var auditFeedback = document.getElementById('auditFeedback');
+            var currentAccount = null;
+            var currentUserId = null;
+
+            function setFeedback(element, message, kind) {
+                element.textContent = message || '';
+                element.className = 'feedback' + (kind ? ' ' + kind : '');
+            }
+
+            function formatRole(role) {
+                return String(role || 'Unknown').replace(/_/g, ' ');
+            }
+
+            function showAccount(profile) {
+                currentAccount = profile;
+                document.getElementById('accountName').textContent = profile.full_name || 'Account';
+                document.getElementById('accountEmailResult').textContent = profile.email || '';
+                document.getElementById('accountRole').textContent = 'Current role: ' + formatRole(profile.role);
+                accountCard.hidden = false;
+
+                var role = String(profile.role || '').toUpperCase();
+                var isSelf = profile.user_id === currentUserId;
+                promoteButton.hidden = role !== 'TEAM_MEMBER' || isSelf;
+                if (isSelf) {
+                    setFeedback(lookupFeedback, 'You cannot promote your own account.', 'error');
+                } else if (role === 'PROJECT_MANAGER') {
+                    setFeedback(lookupFeedback, 'This account is already a Project Manager.', 'success');
+                } else if (role !== 'TEAM_MEMBER') {
+                    setFeedback(lookupFeedback, 'Only TEAM_MEMBER accounts can be promoted.', 'error');
+                }
+            }
+
+            async function apiRequest(url, options) {
+                if (!window.db || !window.db.auth) {
+                    throw new Error('Authentication is unavailable. Reload the page and try again.');
+                }
+                var sessionResult = await window.db.auth.getSession();
+                if (sessionResult.error || !sessionResult.data.session) {
+                    throw new Error('Your session has expired. Sign in again to continue.');
+                }
+                var headers = Object.assign({}, options && options.headers, {
+                    Authorization: 'Bearer ' + sessionResult.data.session.access_token
+                });
+                if (options && options.body) headers['Content-Type'] = 'application/json';
+                var response = await fetch(url, Object.assign({}, options, {
+                    headers: headers,
+                    credentials: 'same-origin'
+                }));
+                var result;
+                try {
+                    result = await response.json();
+                } catch (error) {
+                    throw new Error('The server returned an invalid response.');
+                }
+                if (!response.ok) {
+                    throw new Error(result.error && result.error.message || 'The request could not be completed.');
+                }
+                return result.data;
+            }
+
+            function renderAudit(rows) {
+                auditList.textContent = '';
+                if (!rows.length) {
+                    var empty = document.createElement('p');
+                    empty.className = 'muted';
+                    empty.textContent = 'No role changes have been recorded yet.';
+                    auditList.appendChild(empty);
+                    return;
+                }
+
+                rows.forEach(function (entry) {
+                    var row = document.createElement('div');
+                    row.className = 'audit-row';
+                    var detail = document.createElement('div');
+                    detail.className = 'audit-detail';
+                    var description = document.createElement('div');
+                    description.textContent = (entry.actor_email || entry.actor_user_id) + ' attempted to change ' +
+                        entry.target_email + ' from ' + formatRole(entry.old_role) + ' to ' + formatRole(entry.new_role) + '.';
+                    var status = document.createElement('span');
+                    status.className = 'status ' + String(entry.status || '').toLowerCase();
+                    status.textContent = entry.status;
+                    detail.appendChild(description);
+                    detail.appendChild(status);
+                    if (entry.error_message) {
+                        var error = document.createElement('div');
+                        error.textContent = entry.error_message;
+                        detail.appendChild(error);
+                    }
+
+                    var meta = document.createElement('time');
+                    meta.className = 'audit-meta';
+                    meta.textContent = entry.created_at ? new Date(entry.created_at + (entry.created_at.endsWith('Z') ? '' : 'Z')).toLocaleString() : '';
+                    row.appendChild(detail);
+                    row.appendChild(meta);
+                    auditList.appendChild(row);
+                });
+            }
+
+            async function loadAudit() {
+                setFeedback(auditFeedback, 'Loading role-change history...');
+                try {
+                    var rows = await apiRequest('/api/admin/role-changes', { method: 'GET' });
+                    renderAudit(Array.isArray(rows) ? rows : []);
+                    setFeedback(auditFeedback, '');
+                } catch (error) {
+                    setFeedback(auditFeedback, error.message, 'error');
+                }
+            }
+
+            lookupForm.addEventListener('submit', async function (event) {
+                event.preventDefault();
+                var email = document.getElementById('accountEmail').value.trim();
+                accountCard.hidden = true;
+                currentAccount = null;
+                promoteButton.hidden = true;
+                setFeedback(lookupFeedback, 'Looking up account...');
+                lookupButton.disabled = true;
+                try {
+                    var profile = await apiRequest('/api/admin/users?email=' + encodeURIComponent(email), { method: 'GET' });
+                    setFeedback(lookupFeedback, '');
+                    showAccount(profile);
+                } catch (error) {
+                    setFeedback(lookupFeedback, error.message, 'error');
+                } finally {
+                    lookupButton.disabled = false;
+                }
+            });
+
+            promoteButton.addEventListener('click', async function () {
+                if (!currentAccount || String(currentAccount.role).toUpperCase() !== 'TEAM_MEMBER') return;
+                var targetEmail = currentAccount.email;
+                if (!window.confirm('Promote ' + targetEmail + ' to Project Manager?')) return;
+
+                promoteButton.disabled = true;
+                setFeedback(lookupFeedback, 'Updating account role...');
+                try {
+                    var updated = await apiRequest('/api/admin/users/promote', {
+                        method: 'POST',
+                        body: JSON.stringify({ email: targetEmail })
+                    });
+                    showAccount(updated);
+                    setFeedback(
+                        lookupFeedback,
+                        updated.alreadyAssigned ? 'This account was already a Project Manager.' : 'Account promoted to Project Manager.',
+                        'success'
+                    );
+                    await loadAudit();
+                } catch (error) {
+                    setFeedback(lookupFeedback, error.message, 'error');
+                    await loadAudit();
+                } finally {
+                    promoteButton.disabled = false;
+                }
+            });
+
+            document.addEventListener('DOMContentLoaded', async function () {
+                try {
+                    var auth = await window.ensureAuthenticated();
+                    if (!auth || !auth.user) {
+                        accessStatus.textContent = 'Sign in to continue.';
+                        return;
+                    }
+                    currentUserId = auth.user.id;
+                    if (['ADMIN', 'PROJECT_MANAGER'].indexOf(String(auth.role || '').toUpperCase()) === -1) {
+                        accessStatus.hidden = true;
+                        accessDenied.hidden = false;
+                        return;
+                    }
+                    accessStatus.hidden = true;
+                    adminPanel.hidden = false;
+                    await loadAudit();
+                } catch (error) {
+                    accessStatus.textContent = error.message || 'Could not verify administrator access.';
+                }
+            });
+        })();
+    </script>
+</body>
+
+</html>
